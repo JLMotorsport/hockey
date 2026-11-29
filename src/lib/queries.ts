@@ -3,6 +3,8 @@ import { isActive, type FlagStatus, type PlayerFlag } from './playerStatus';
 import type { FdrPlace } from './fdr';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { DEFAULT_FORMATIONS } from './formation';
+import { ukToday } from './gameweek';
+import { trainingPoints } from './training';
 import { requireSupabase } from './supabase';
 import type { Position } from './scoring';
 import type { Database } from '@/types/database';
@@ -341,6 +343,47 @@ export function usePlayerTraining(playerId: number | undefined) {
         .eq('player_id', playerId!);
       if (error) return [] as { trained_on: string; session: number }[];
       return data ?? [];
+    },
+  });
+}
+
+/**
+ * Each player's training points for a gameweek (0048): sessions checked in to
+ * after the previous deadline's day, up to this one's, at most 5. None before
+ * league_settings.training_from. As training_points() in the database.
+ */
+export function useGameweekTraining(
+  gameweek: { id: number; start_date: string; deadline: string } | undefined,
+  gameweeks: { start_date: string; deadline: string }[],
+  trainingFrom: string | null | undefined,
+) {
+  const previous = gameweek
+    ? gameweeks
+        .filter((g) => g.start_date < gameweek.start_date)
+        .sort((a, b) => a.deadline.localeCompare(b.deadline))
+        .at(-1)
+    : undefined;
+  const after = previous ? ukToday(new Date(previous.deadline)) : null;
+  const upTo = gameweek ? ukToday(new Date(gameweek.deadline)) : '';
+  const counts = Boolean(gameweek && trainingFrom && gameweek.start_date >= trainingFrom);
+  return useQuery({
+    queryKey: ['gameweek-training', gameweek?.id ?? 0, after, upTo, counts],
+    enabled: Boolean(gameweek),
+    queryFn: async () => {
+      const points = new Map<number, number>();
+      if (!counts) return points;
+      let query = requireSupabase()
+        .from('training_attendance')
+        .select('player_id, trained_on, session')
+        .lte('trained_on', upTo);
+      if (after) query = query.gt('trained_on', after);
+      const { data, error } = await query;
+      if (error) return points;
+      const byPlayer = new Map<number, { trained_on: string; session: number }[]>();
+      for (const r of data ?? [])
+        byPlayer.set(r.player_id, [...(byPlayer.get(r.player_id) ?? []), r]);
+      for (const [id, sessions] of byPlayer) points.set(id, trainingPoints(sessions, after, upTo));
+      return points;
     },
   });
 }

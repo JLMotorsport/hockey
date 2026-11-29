@@ -10,6 +10,7 @@ import {
   useGameweeks,
   useGameweekScores,
   useGameweekSides,
+  useGameweekTraining,
   useScoredGameweeks,
   usePlayers,
   useSettings,
@@ -44,9 +45,11 @@ export function TeamOfWeekScreen({ v3 = false }: { v3?: boolean } = {}) {
   const gameweek = locked.find((g) => g.id === wanted) ?? locked.at(-1);
   const scores = useGameweekScores(gameweek?.id);
   const played = useGameweekSides(gameweek?.id);
+  // Training counts too, for the players who played that week (0048).
+  const training = useGameweekTraining(gameweek, all, settings.data?.training_from);
   // The image is made ahead of the tap: iPhones only open the share sheet if
   // it's asked for straight after the tap, not after seconds of drawing.
-  const prepKey = `${gameweek?.id ?? 0}-${scores.dataUpdatedAt}`;
+  const prepKey = `${gameweek?.id ?? 0}-${scores.dataUpdatedAt}-${training.dataUpdatedAt}`;
   const [prepared, setPrepared] = useState<{ key: string; blob: Blob } | null>(null);
   // If the share sheet won't open: the picture on screen to press and hold.
   const [fallback, setFallback] = useState<string | null>(null);
@@ -70,7 +73,8 @@ export function TeamOfWeekScreen({ v3 = false }: { v3?: boolean } = {}) {
     scored.isLoading ||
     players.isLoading ||
     sides.isLoading ||
-    settings.isLoading
+    settings.isLoading ||
+    training.isLoading
   ) {
     return <Loading />;
   }
@@ -102,7 +106,14 @@ export function TeamOfWeekScreen({ v3 = false }: { v3?: boolean } = {}) {
   const scorers: Scorer[] = (scores.data ?? []).flatMap((r) => {
     const p = byId.get(r.player_id ?? 0);
     return p
-      ? [{ player_id: p.id, name: p.name, position: p.position, points: r.points ?? 0 }]
+      ? [
+          {
+            player_id: p.id,
+            name: p.name,
+            position: p.position,
+            points: (r.points ?? 0) + (training.data?.get(p.id) ?? 0),
+          },
+        ]
       : [];
   });
   const best = teamOfTheWeek(scorers, settings.data?.formations ?? []);
