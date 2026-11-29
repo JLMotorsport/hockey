@@ -855,6 +855,102 @@ describe.skipIf(!configured)('league database', () => {
     ).toHaveLength(2);
   });
 
+  it('keeps a manager’s changes when England Hockey syncs again (0050)', async () => {
+    const m3 = sides[2]!.id;
+    const fx = (
+      await service
+        .from('fixtures')
+        .insert({
+          side_id: m3,
+          kickoff: '2026-09-26T14:00:00+01:00',
+          opponent: 'eh-hand-edits',
+          gameweek_id: 0,
+          goals_for: 3,
+          goals_against: 1,
+          eh_fixture_id: 'eh-hand-edits',
+        })
+        .select('id')
+        .single()
+    ).data!.id;
+    const eh = (member_id: string, goals = 0) => ({
+      member_id,
+      name: `Hand Edit ${member_id}`,
+      withheld: false,
+      shirt: '',
+      is_gk: false,
+      goals,
+      green_cards: 0,
+      yellow_cards: 0,
+      red_cards: 0,
+    });
+    const sync = (players: ReturnType<typeof eh>[]) =>
+      service.rpc('import_lineup', {
+        p_fixture_id: fx,
+        p_players: players as never,
+        p_withheld: 0,
+      });
+    // England Hockey: A scored 1, B and D played. C is on England Hockey but not this match.
+    await sync([eh('he-a', 1), eh('he-b'), eh('he-d'), eh('he-c')]);
+    const id = async (m: string) =>
+      (await service.from('players').select('id').eq('eh_member_id', m).single()).data!.id;
+    const [a, b, c, d] = await Promise.all(['he-a', 'he-b', 'he-c', 'he-d'].map(id));
+    await sync([eh('he-a', 1), eh('he-b'), eh('he-d')]);
+
+    // The manager: A scored 2 not 1 and is player of the match, B didn't play,
+    // C did; D left as it was.
+    const line = (player_id: number, goals = 0, potm = false) => ({
+      player_id,
+      goals,
+      assists: 0,
+      green_cards: 0,
+      yellow_cards: 0,
+      red_cards: 0,
+      player_of_match: potm,
+    });
+    expect(
+      (
+        await boss.db.rpc('save_match_stats', {
+          p_fixture_id: fx,
+          p_goals_for: null as never,
+          p_goals_against: null as never,
+          p_stats: [line(a!, 2, true), line(c!), line(d!)],
+          p_complete: true,
+        })
+      ).error,
+    ).toBeNull();
+
+    // England Hockey still says A 1, B played, no C; and now D scored.
+    await sync([eh('he-a', 1), eh('he-b'), eh('he-d', 1)]);
+    const lines = async () =>
+      (
+        await anon
+          .from('performances')
+          .select('player_id, goals, player_of_match')
+          .eq('fixture_id', fx)
+          .order('player_id')
+      ).data;
+    expect(await lines()).toEqual(
+      [
+        { player_id: a, goals: 2, player_of_match: true },
+        { player_id: c, goals: 0, player_of_match: false },
+        // Untouched by hand, so England Hockey's correction comes through.
+        { player_id: d, goals: 1, player_of_match: false },
+      ].sort((x, y) => x.player_id! - y.player_id!),
+    );
+
+    // Handed back to England Hockey: its line-up again, player of the match kept.
+    expect((await boss.db.rpc('reset_match_edits', { p_fixture_id: fx })).error).toBeNull();
+    await sync([eh('he-a', 1), eh('he-b'), eh('he-d', 1)]);
+    expect(await lines()).toEqual(
+      [
+        { player_id: a, goals: 1, player_of_match: true },
+        { player_id: b, goals: 0, player_of_match: false },
+        { player_id: d, goals: 1, player_of_match: false },
+      ].sort((x, y) => x.player_id! - y.player_id!),
+    );
+    await service.from('fixtures').delete().eq('id', fx);
+  });
+
   it('imports withheld players under a placeholder, keeps a corrected name, and merges', async () => {
     const m3 = sides[2]!.id;
     const mk = async (eh: string) =>

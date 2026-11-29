@@ -84,6 +84,8 @@ export function MatchScreen() {
   if (detail.isLoading || players.isLoading || sides.isLoading) return <Loading />;
   if (detail.error || !detail.data) return <ErrorText error={detail.error} />;
   const { fixture, performances } = detail.data;
+  // Lines a manager changed, which the sync leaves alone (0050).
+  const editedCount = performances.filter((p) => p.edited).length;
   const sideById = new Map((sides.data ?? []).map((s) => [s.id, s]));
   const shirt = new Map(performances.map((p) => [p.player_id, p.shirt]));
   const gw = gameweeks.data?.find((g) => g.id === fixture.gameweek_id);
@@ -264,6 +266,26 @@ export function MatchScreen() {
     else await queryClient.invalidateQueries();
   }
 
+  /** Let England Hockey set goals, cards and who played again (0050). */
+  async function resetEdits() {
+    if (
+      !window.confirm(
+        'Let England Hockey set this match again? Goals and cards you changed, and players you took off, go back to what England Hockey has on the next sync. Player of the match stays.',
+      )
+    )
+      return;
+    const { error } = await requireSupabase().rpc('reset_match_edits', {
+      p_fixture_id: fixture.id,
+    });
+    if (error) setNotices(errorLines(error).map((text) => ({ kind: 'error', text })));
+    else {
+      setNotices([
+        { kind: 'success', text: 'Done. The next sync sets this match from England Hockey.' },
+      ]);
+      await queryClient.invalidateQueries();
+    }
+  }
+
   async function remove() {
     if (!window.confirm('Delete this match and its stats?')) return;
     const { error } = await requireSupabase().from('fixtures').delete().eq('id', fixture.id);
@@ -277,7 +299,7 @@ export function MatchScreen() {
   const source = fixture.stats_locked
     ? 'Locked: the sync leaves this match alone.'
     : fixture.lineup_imported_at
-      ? `Line-up from England Hockey, ${formatDayTime(fixture.lineup_imported_at)}. Player of the match and players added by hand are kept when it syncs.`
+      ? `Line-up from England Hockey, ${formatDayTime(fixture.lineup_imported_at)}. Anything you change here (goals, cards, who played, player of the match) is kept when it syncs.`
       : fixture.eh_fixture_id
         ? 'No line-up on England Hockey yet. It comes in on the next sync once the team enters it, or fill it in here.'
         : 'Added by hand: fill in who played.';
@@ -388,6 +410,28 @@ export function MatchScreen() {
         {source}
         {fixture.score_overridden && ' Score entered by hand, so the sync will not change it.'}
       </p>
+      {!fixture.stats_locked && (editedCount > 0 || detail.data.removedCount > 0) && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-paper px-3 py-2 text-sm">
+          <span className="flex-1">
+            Kept from England Hockey&apos;s sync:{' '}
+            {[
+              editedCount > 0 &&
+                `${editedCount} ${editedCount === 1 ? 'player' : 'players'} changed by hand`,
+              detail.data.removedCount > 0 && `${detail.data.removedCount} taken off`,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            .
+          </span>
+          <button
+            type="button"
+            onClick={() => void resetEdits()}
+            className="min-h-tap font-semibold text-brand underline"
+          >
+            Use England Hockey&apos;s again
+          </button>
+        </p>
+      )}
       {fixture.withheld_count > 0 && (
         <p className="mb-3 rounded-xl bg-[#fff1dc] dark:bg-[#4a3010] px-3 py-2 text-sm text-[#7a4600] dark:text-[#ffc773]">
           England Hockey lists {fixture.withheld_count} player(s) with no member id, so they

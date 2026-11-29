@@ -451,6 +451,7 @@ export type Database = {
       performances: {
         Row: {
           assists: number;
+          edited: boolean;
           fixture_id: number;
           goals: number;
           green_cards: number;
@@ -463,6 +464,7 @@ export type Database = {
         };
         Insert: {
           assists?: number;
+          edited?: boolean;
           fixture_id: number;
           goals?: number;
           green_cards?: number;
@@ -475,6 +477,7 @@ export type Database = {
         };
         Update: {
           assists?: number;
+          edited?: boolean;
           fixture_id?: number;
           goals?: number;
           green_cards?: number;
@@ -495,6 +498,36 @@ export type Database = {
           },
           {
             foreignKeyName: 'performances_player_id_fkey';
+            columns: ['player_id'];
+            isOneToOne: false;
+            referencedRelation: 'players';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      performances_removed: {
+        Row: {
+          fixture_id: number;
+          player_id: number;
+        };
+        Insert: {
+          fixture_id: number;
+          player_id: number;
+        };
+        Update: {
+          fixture_id?: number;
+          player_id?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'performances_removed_fixture_id_fkey';
+            columns: ['fixture_id'];
+            isOneToOne: false;
+            referencedRelation: 'fixtures';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'performances_removed_player_id_fkey';
             columns: ['player_id'];
             isOneToOne: false;
             referencedRelation: 'players';
@@ -1400,6 +1433,7 @@ export type Database = {
       };
       remove_user: { Args: { p_team_name: string; p_user: string }; Returns: undefined };
       require_admin: { Args: Record<PropertyKey, never>; Returns: undefined };
+      reset_match_edits: { Args: { p_fixture_id: number }; Returns: undefined };
       run_due_sync: { Args: Record<PropertyKey, never>; Returns: number };
       run_weekend_sync: { Args: Record<PropertyKey, never>; Returns: boolean };
       save_match_stats: {

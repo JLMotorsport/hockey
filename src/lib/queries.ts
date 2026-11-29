@@ -107,7 +107,16 @@ export function useFixtureDetail(id: number) {
       const db = requireSupabase();
       const fixture = unwrap(await db.from('fixtures').select('*').eq('id', id).single());
       const performances = unwrap(await db.from('performances').select('*').eq('fixture_id', id));
-      return { fixture, performances };
+      // Players a manager took off, kept off by the sync (0050); managers only.
+      const removed = await db
+        .from('performances_removed')
+        .select('player_id')
+        .eq('fixture_id', id);
+      return {
+        fixture,
+        performances,
+        removedCount: removed.error ? 0 : (removed.data ?? []).length,
+      };
     },
   });
 }
