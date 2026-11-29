@@ -1,5 +1,5 @@
 import {
-  captainFail,
+  benchOfTheWeek,
   changeText,
   deadlineMessage,
   gameweekWrap,
@@ -48,22 +48,11 @@ describe('gameweek wrap', () => {
     expect(w.leaderBy).toBe(112);
     expect(w.average).toBe(66);
   });
-  it('picks the captain who scored least, most captained on a tie', () => {
-    expect(
-      captainFail(
-        teams,
-        new Map([
-          [1, 2],
-          [2, 17],
-          [3, 2],
-        ]),
-      ),
-    ).toEqual({
-      player_id: 1,
-      points: 2,
-      teams: 2,
-    });
-    expect(captainFail([team('A', 1, 1, 1, 1)], new Map())).toBeNull();
+  it('picks the team that left most on the bench', () => {
+    const benched = teams.map((t, i) => ({ ...t, bench_points: [4, 11, 11, 0, 2][i] }));
+    // 11 each: the higher score that week wins.
+    expect(benchOfTheWeek(benched)?.team_name).toBe('Stick It In');
+    expect(benchOfTheWeek(teams.map((t) => ({ ...t, bench_points: 0 })))).toBeNull();
   });
 });
 

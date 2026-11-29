@@ -1286,6 +1286,7 @@ export type Database = {
       gameweek_summary: {
         Args: { p_gameweek: number };
         Returns: {
+          bench_points: number;
           captain_id: number;
           display_name: string;
           points: number;

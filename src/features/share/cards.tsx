@@ -5,7 +5,7 @@ import { POSITIONS, type Position } from '@/lib/scoring';
 import { teamOfTheWeek } from '@/lib/teamOfWeek';
 import { ordinal } from '@/lib/home';
 import {
-  captainFail,
+  benchOfTheWeek,
   changeText,
   gameweekWrap,
   money,
@@ -60,7 +60,7 @@ export function WrapCard({
       .map((x) => sideShort.get(x))
       .filter(Boolean)
       .join('/');
-  const fail = captainFail(teams, points);
+  const bench = benchOfTheWeek(teams);
   const star = [...points]
     .filter(([id]) => players.has(id))
     .sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
@@ -140,10 +140,12 @@ export function WrapCard({
       </div>
       <div className="mt-2.5 flex gap-2.5">
         <CardTile
-          title="Captain fail"
-          big={fail ? `${name(fail.player_id)} (C)` : '-'}
+          title="Bench of the week"
+          big={bench ? bench.team_name : 'Nobody'}
           small={
-            fail ? `${plural(fail.points, 'pt')}, captained by ${plural(fail.teams, 'team')}` : ''
+            bench
+              ? `${plural(bench.bench_points ?? 0, 'pt')} left on the bench`
+              : 'Every bench point was used'
           }
         />
         <CardTile

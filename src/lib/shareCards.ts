@@ -14,6 +14,8 @@ export interface TeamWeek {
   rank_before: number;
   rank_after: number;
   captain_id: number | null;
+  /** Points left on the bench that week (0052); missing before it's run. */
+  bench_points?: number;
 }
 
 export interface Wrap {
@@ -50,21 +52,15 @@ export function gameweekWrap(teams: TeamWeek[]): Wrap {
 }
 
 /**
- * Captain fail: of the players captained this week, the one who scored least
- * (their own points, before doubling). Ties go to the one most teams
- * captained. Null when nobody had a captain.
+ * Bench of the week: the team that left the most points on its bench (subs
+ * who didn't come on). Ties go to the higher score that week. Null when
+ * nobody left a point there.
  */
-export function captainFail(
-  teams: TeamWeek[],
-  points: Map<number, number>,
-): { player_id: number; points: number; teams: number } | null {
-  const count = new Map<number, number>();
-  for (const t of teams)
-    if (t.captain_id) count.set(t.captain_id, (count.get(t.captain_id) ?? 0) + 1);
-  const worst = [...count]
-    .map(([player_id, n]) => ({ player_id, points: points.get(player_id) ?? 0, teams: n }))
-    .sort((a, b) => a.points - b.points || b.teams - a.teams || a.player_id - b.player_id);
-  return worst[0] ?? null;
+export function benchOfTheWeek(teams: TeamWeek[]): TeamWeek | null {
+  const top = [...teams].sort(
+    (a, b) => (b.bench_points ?? 0) - (a.bench_points ?? 0) || b.points - a.points || byName(a, b),
+  )[0];
+  return top && (top.bench_points ?? 0) > 0 ? top : null;
 }
 
 /** A price change, in tenths of a million. */

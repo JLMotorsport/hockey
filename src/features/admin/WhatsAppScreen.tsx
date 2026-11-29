@@ -217,7 +217,7 @@ export function WhatsAppScreen() {
         {row(
           'Gameweek wrap',
           last
-            ? 'Winner, top three, climber, player of the week, captain fail'
+            ? 'Winner, top three, climber, player of the week, bench of the week'
             : 'Once a gameweek has points in',
           () => setOpen({ kind: 'wrap' }),
           !last || !teams.length,

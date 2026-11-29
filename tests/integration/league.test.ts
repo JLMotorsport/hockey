@@ -2722,6 +2722,10 @@ describe.skipIf(!configured)('fixes from the code review', () => {
       expect(week.find((r) => r.user_id === fan.id)).toMatchObject({
         points: total,
         captain_id: m1,
+        // Subs who didn't come on (0052): their points, as squad_for has them.
+        bench_points: squad
+          .filter((r) => r.bench_order !== null && !r.counts)
+          .reduce((n, r) => n + r.points, 0),
       });
       const owned = (await anon.rpc('gameweek_ownership', { p_gameweek: gw })).data!;
       expect(owned.find((r) => r.player_id === m1)).toMatchObject({ picked: 1, captained: 1 });
