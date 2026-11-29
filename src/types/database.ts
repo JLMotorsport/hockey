@@ -987,16 +987,19 @@ export type Database = {
       };
       training_attendance: {
         Row: {
+          manual: boolean;
           player_id: number;
           session: number;
           trained_on: string;
         };
         Insert: {
+          manual?: boolean;
           player_id: number;
           session?: number;
           trained_on: string;
         };
         Update: {
+          manual?: boolean;
           player_id?: number;
           session?: number;
           trained_on?: string;

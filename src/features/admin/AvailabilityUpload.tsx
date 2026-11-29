@@ -104,7 +104,7 @@ export function AvailabilityUpload({ players, sides }: { players: Player[]; side
     await queryClient.invalidateQueries({ queryKey: ['player-flags'] });
     await queryClient.invalidateQueries({ queryKey: keys.players });
     setPreview(null);
-    setDone(`${data ?? 0} players flagged from Pitchero.`);
+    setDone(`${data ?? 0} ${data === 1 ? 'player' : 'players'} flagged from Pitchero.`);
   }
 
   return (
@@ -154,7 +154,8 @@ export function AvailabilityUpload({ players, sides }: { players: Player[]; side
         {lastAt
           ? `Last upload: ${day.format(new Date(lastAt))} · ${fromPitchero.length} flagged now.`
           : 'No Pitchero flags at the moment.'}{' '}
-        Best done Friday evening, when most people have answered.
+        Upload on Sunday for the week ahead (you get a reminder), and again on Friday evening to
+        catch late answers.
       </p>
       {preview && (
         <AvailabilityCheck

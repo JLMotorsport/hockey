@@ -372,16 +372,22 @@ export function useGameweekTraining(
     queryFn: async () => {
       const points = new Map<number, number>();
       if (!counts) return points;
-      let query = requireSupabase()
-        .from('training_attendance')
-        .select('player_id, trained_on, session')
-        .lte('trained_on', upTo);
-      if (after) query = query.gt('trained_on', after);
-      const { data, error } = await query;
-      if (error) return points;
+      // Paged: a long window (Christmas) can pass the API's 1,000 rows.
+      let data: { player_id: number; trained_on: string; session: number }[];
+      try {
+        data = await fetchAll((from, to) => {
+          let query = requireSupabase()
+            .from('training_attendance')
+            .select('player_id, trained_on, session')
+            .lte('trained_on', upTo);
+          if (after) query = query.gt('trained_on', after);
+          return query.order('trained_on').order('player_id').order('session').range(from, to);
+        });
+      } catch {
+        return points;
+      }
       const byPlayer = new Map<number, { trained_on: string; session: number }[]>();
-      for (const r of data ?? [])
-        byPlayer.set(r.player_id, [...(byPlayer.get(r.player_id) ?? []), r]);
+      for (const r of data) byPlayer.set(r.player_id, [...(byPlayer.get(r.player_id) ?? []), r]);
       for (const [id, sessions] of byPlayer) points.set(id, trainingPoints(sessions, after, upTo));
       return points;
     },
@@ -394,12 +400,21 @@ export function useTrainingAdmin() {
     queryKey: ['training-admin'],
     queryFn: async () => {
       const db = requireSupabase();
+      // Every check-in of the season, a page at a time (past 1,000 rows by December).
       const [days, aliases] = await Promise.all([
-        db.from('training_attendance').select('player_id, trained_on, session'),
+        fetchAll((from, to) =>
+          db
+            .from('training_attendance')
+            .select('player_id, trained_on, session')
+            .order('trained_on')
+            .order('player_id')
+            .order('session')
+            .range(from, to),
+        ).catch(() => [] as { player_id: number; trained_on: string; session: number }[]),
         db.from('player_aliases').select('alias, player_id'),
       ]);
       return {
-        days: days.error ? [] : (days.data ?? []),
+        days,
         aliases: new Map(
           (aliases.error ? [] : (aliases.data ?? [])).map((a) => [a.alias, a.player_id]),
         ),

@@ -2467,6 +2467,13 @@ describe.skipIf(!configured)('fixes from the code review', () => {
       // Next week's upload replaces this week's: a is cleared, c flagged.
       await upload(admin.db, [{ player_id: c, status: 'doubtful' }]);
       expect((await read())!.map((r) => r.player_id)).toEqual([b, c]);
+      // b's manager flag runs out (back by yesterday): Pitchero can flag b now (0049).
+      await service.from('player_status').update({ back_by: '2020-01-01' }).eq('player_id', b);
+      expect((await upload(admin.db, [{ player_id: b, status: 'doubtful' }])).data).toBe(1);
+      expect((await read())!.find((r) => r.player_id === b)).toMatchObject({
+        status: 'doubtful',
+        source: 'pitchero',
+      });
       await service.from('profiles').update({ is_admin: false }).eq('id', admin.id);
       await service.from('players').delete().in('id', [a, b, c]);
     });
@@ -2625,6 +2632,13 @@ describe.skipIf(!configured)('fixes from the code review', () => {
         });
       expect((await mark(fan.db, true)).error).not.toBeNull();
       expect((await mark(admin.db, true)).error).toBeNull();
+      expect(
+        (await fan.db.rpc('squad_for', { p_user: fan.id, p_gameweek: gw })).data!.find(
+          (r) => r.player_id === m3,
+        )!.training,
+      ).toBe(2);
+      // Uploading the week again keeps a session ticked by hand (0049).
+      await upload(admin.db);
       expect(
         (await fan.db.rpc('squad_for', { p_user: fan.id, p_gameweek: gw })).data!.find(
           (r) => r.player_id === m3,

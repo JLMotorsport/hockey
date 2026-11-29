@@ -415,12 +415,17 @@ export function useSquadEditor(mode: 'pick' | 'transfers') {
     if (!selected.has(a) && !selected.has(b)) return true;
     if (mode !== 'pick' || selected.size !== STARTERS) return true;
     const [off, on] = selected.has(a) ? [a, b] : [b, a];
-    const counts: Record<Position, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
-    for (const id of selected) {
-      const pos = poolById.get(id === off ? on : id)?.position;
-      if (pos) counts[pos] += 1;
-    }
-    return allowed.includes(formationOf(counts));
+    const shape = (swapped: boolean) => {
+      const counts: Record<Position, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+      for (const id of selected) {
+        const pos = poolById.get(swapped && id === off ? on : id)?.position;
+        if (pos) counts[pos] += 1;
+      }
+      return formationOf(counts);
+    };
+    // Already out of shape (a player's position changed since): any swap, so
+    // it can be put right over two or more.
+    return !allowed.includes(shape(false)) || allowed.includes(shape(true));
   }
 
   function swap(a: number, b: number) {

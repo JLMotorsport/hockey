@@ -36,6 +36,9 @@ const fmt = new Intl.DateTimeFormat('en-GB', {
 });
 const dayName = (day: string) => fmt.format(new Date(`${day}T12:00:00Z`));
 const ukDate = (iso: string) => ukToday(new Date(iso));
+/** The day after a UK date ("2026-11-21" -> "2026-11-22"). */
+const nextDay = (day: string) =>
+  new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 interface Upload {
   /** Each with its session that day (1 = the earlier start time). */
@@ -518,7 +521,8 @@ function WeekTraining({
     });
     setBusy(null);
     if (err) setError(errorLines(err).join(' '));
-    else await queryClient.invalidateQueries({ queryKey: ['training-admin'] });
+    // Scores change too: the league table, squads and player sheets.
+    else await queryClient.invalidateQueries();
   }
 
   return (
@@ -564,7 +568,7 @@ function WeekTraining({
             <input
               type="date"
               className="input !mt-0"
-              min={first ?? undefined}
+              min={first ? nextDay(first) : undefined}
               max={last}
               onChange={(e) => e.target.value && setExtraDay(e.target.value)}
             />
@@ -602,13 +606,7 @@ function WeekTraining({
                   {slots.map(({ day, session, of }) => {
                     const did = on.has(key(day, session));
                     const which =
-                      of > 1
-                        ? session === 1
-                          ? '1st'
-                          : session === 2
-                            ? '2nd'
-                            : `${session}th`
-                        : '';
+                      of > 1 ? (['1st', '2nd', '3rd'][session - 1] ?? `${session}th`) : '';
                     return (
                       <button
                         key={key(day, session)}
