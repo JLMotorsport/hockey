@@ -232,8 +232,15 @@ export function SideWeekCard({
     formations,
     starters,
   );
+  // Each line in points order, most on the left, whoever was brought on.
   const laid = pitchRows(
-    lineup.starters.map((id) => ({ id, position: byId.get(id)!.player.position as Position })),
+    [...lineup.starters]
+      .sort(
+        (a, b) =>
+          byId.get(b)!.points - byId.get(a)!.points ||
+          byId.get(a)!.player.name.localeCompare(byId.get(b)!.player.name),
+      )
+      .map((id) => ({ id, position: byId.get(id)!.player.position as Position })),
     lineup.formation,
   );
   const rows = Object.fromEntries(
