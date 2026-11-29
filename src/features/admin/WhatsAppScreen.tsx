@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loading } from '@/components/ui';
-import { formatDeadline, formatShortDate, gameweekLabel } from '@/lib/format';
+import { formatDeadline, formatShortDate, gameweekLabel, shortName } from '@/lib/format';
 import { isBye } from '@/lib/form';
 import { DEFAULT_FORMATIONS } from '@/lib/formation';
 import { isActive } from '@/lib/playerStatus';
@@ -25,7 +25,14 @@ import {
   useSides,
   useTeamsWithoutSquad,
 } from '@/lib/queries';
-import { deadlineMessage, type TeamWeek } from '@/lib/shareCards';
+import {
+  deadlineMessage,
+  sideLineup,
+  swapOn,
+  type SidePlayer,
+  type TeamWeek,
+} from '@/lib/shareCards';
+import type { Position } from '@/lib/scoring';
 import { CardSheet } from '@/features/share/ShareCard';
 import {
   PricesCard,
@@ -67,6 +74,11 @@ export function WhatsAppScreen() {
   const [open, setOpen] = useState<Open | null>(null);
   const [side, setSide] = useState<number | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  // A side card's starting 11 chosen by hand (keyed side:gameweek), and the
+  // bench player picked to bring on.
+  const [starters, setStarters] = useState(new Map<string, number[]>());
+  const [bringOn, setBringOn] = useState<number | null>(null);
+  const [swapNote, setSwapNote] = useState<string | null>(null);
 
   const all = [...(gameweeks.data ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
   const next = nextOpenGameweek(all);
@@ -332,11 +344,98 @@ export function WhatsAppScreen() {
           const theirs = cardPlayers
             .filter((p) => played.data?.get(p.id)?.includes(s.id))
             .map((p) => ({ player: p, points: points.get(p.id) ?? 0 }));
+          const formations = settings.data?.formations?.length
+            ? settings.data.formations
+            : DEFAULT_FORMATIONS;
+          const squad: SidePlayer[] = theirs.map((r) => ({
+            id: r.player.id,
+            name: r.player.name,
+            position: r.player.position as Position,
+            points: r.points,
+          }));
+          const key = `${s.id}:${last.id}`;
+          const lineup = sideLineup(squad, formations, starters.get(key));
+          const nameOf = (id: number) => shortName(squad.find((p) => p.id === id)?.name ?? '');
+          const chip = (id: number, on: boolean, onClick: () => void) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={onClick}
+              className={`min-h-tap rounded-full px-3 text-sm font-bold ${on ? 'bg-[#1f7a4d] text-white' : 'ring-1 ring-line'}`}
+            >
+              {nameOf(id)}{' '}
+              <span className="opacity-70">{squad.find((p) => p.id === id)?.points}</span>
+            </button>
+          );
+          const chooser = lineup.bench.length > 0 && (
+            <div className="flex w-full flex-col gap-2 rounded-xl bg-paper p-3 text-sm">
+              <span className="font-bold">
+                {bringOn === null
+                  ? 'Change the bench: tap who comes on'
+                  : `Bring on ${nameOf(bringOn)} for:`}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {bringOn === null
+                  ? lineup.bench.map((id) =>
+                      chip(id, false, () => {
+                        setBringOn(id);
+                        setSwapNote(null);
+                      }),
+                    )
+                  : lineup.starters.map((id) =>
+                      chip(id, false, () => {
+                        const next = swapOn(squad, formations, lineup.starters, bringOn, id);
+                        if (next) {
+                          setStarters(new Map(starters).set(key, next));
+                          setSwapNote(null);
+                        } else {
+                          setSwapNote(
+                            `${nameOf(bringOn)} for ${nameOf(id)} isn't an allowed formation (or leaves no keeper).`,
+                          );
+                        }
+                        setBringOn(null);
+                      }),
+                    )}
+              </div>
+              {swapNote && <span className="text-[#b3261e] dark:text-[#ff8a97]">{swapNote}</span>}
+              <div className="flex gap-3">
+                {bringOn !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setBringOn(null)}
+                    className="min-h-tap font-semibold text-ink-soft"
+                  >
+                    Cancel
+                  </button>
+                )}
+                {starters.has(key) && bringOn === null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = new Map(starters);
+                      next.delete(key);
+                      setStarters(next);
+                    }}
+                    className="min-h-tap font-semibold text-brand underline"
+                  >
+                    Back to the top scorers
+                  </button>
+                )}
+              </div>
+            </div>
+          );
           return (
             <CardSheet
               title={`${s.short_name} this week`}
               fileName={`fhc-${s.short_name.toLowerCase()}-${lastLabel.toLowerCase()}.png`}
-              onClose={() => setOpen(null)}
+              onClose={() => {
+                setOpen(null);
+                setBringOn(null);
+                setSwapNote(null);
+              }}
+              extra={chooser}
+              renderKey={lineup.starters.join(',')}
             >
               <SideWeekCard
                 gw={lastLabel}
@@ -347,9 +446,8 @@ export function WhatsAppScreen() {
                 played={theirs}
                 ownership={ownership.data ?? new Map()}
                 teams={teams}
-                formations={
-                  settings.data?.formations?.length ? settings.data.formations : DEFAULT_FORMATIONS
-                }
+                formations={formations}
+                starters={lineup.starters}
                 potm={
                   new Set(
                     (potm.data ?? []).filter((r) => r.side_id === s.id).map((r) => r.player_id),

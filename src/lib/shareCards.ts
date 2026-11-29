@@ -1,4 +1,7 @@
 import { isBye, opponentName, resultOf } from './form';
+import { formationOf } from './formation';
+import type { Position } from './scoring';
+import { teamOfTheWeek } from './teamOfWeek';
 
 // What goes on the WhatsApp cards and the deadline message (0051). Pure, so
 // it can be unit tested; the screens fetch the data and draw the cards.
@@ -170,4 +173,75 @@ export function resultLine(fixtures: SideFixture[]): string {
       return `${res === 'W' ? 'Won' : res === 'L' ? 'Lost' : 'Drew'} ${f.goals_for}-${f.goals_against} ${where}`;
     })
     .join(', ');
+}
+
+/** One of a side's players that week, for its card. */
+export interface SidePlayer {
+  id: number;
+  name: string;
+  position: Position;
+  points: number;
+}
+
+/**
+ * A side's card line-up: `starters` (chosen by a manager) when they make one
+ * keeper and an allowed formation, else the best 11 by points in an allowed
+ * formation (as Team of the Week). Everyone else is on the bench, best first.
+ */
+export function sideLineup(
+  players: SidePlayer[],
+  formations: string[],
+  starters?: number[],
+): { formation: string; starters: number[]; bench: number[] } {
+  const byPoints = [...players].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const chosen = starters && players.filter((p) => starters.includes(p.id));
+  if (chosen && isLineup(chosen, formations, players.length)) {
+    const ids = new Set(chosen.map((p) => p.id));
+    return {
+      formation: shapeOf(chosen),
+      starters: chosen.map((p) => p.id),
+      bench: byPoints.filter((p) => !ids.has(p.id)).map((p) => p.id),
+    };
+  }
+  const team = teamOfTheWeek(
+    byPoints.map((p) => ({
+      player_id: p.id,
+      name: p.name,
+      position: p.position,
+      points: p.points,
+    })),
+    formations,
+  );
+  const ids = new Set(team?.picks.map((p) => p.player_id));
+  return {
+    formation: team?.formation ?? formations[0] ?? '4-4-2',
+    starters: team?.picks.map((p) => p.player_id) ?? [],
+    bench: byPoints.filter((p) => !ids.has(p.id)).map((p) => p.id),
+  };
+}
+
+const shapeOf = (players: { position: Position }[]) => {
+  const counts: Record<Position, number> = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+  for (const p of players) counts[p.position] += 1;
+  return formationOf(counts);
+};
+
+/** Eleven (or everyone, in a smaller squad) with one keeper, in an allowed formation. */
+function isLineup(chosen: { position: Position }[], formations: string[], squad: number) {
+  if (chosen.length !== Math.min(11, squad)) return false;
+  if (chosen.filter((p) => p.position === 'GK').length !== 1) return false;
+  return squad < 11 || formations.includes(shapeOf(chosen));
+}
+
+/** Swap a bench player on for a starter, if the 11 still makes a line-up; else null. */
+export function swapOn(
+  players: SidePlayer[],
+  formations: string[],
+  starters: number[],
+  on: number,
+  off: number,
+): number[] | null {
+  const next = starters.map((id) => (id === off ? on : id));
+  const chosen = players.filter((p) => next.includes(p.id));
+  return isLineup(chosen, formations, players.length) ? next : null;
 }

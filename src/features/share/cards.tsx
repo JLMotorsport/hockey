@@ -1,8 +1,8 @@
+import { FitText } from '@/components/FitText';
 import { Pitch, type PitchSlot } from '@/components/Pitch';
 import { shortName } from '@/lib/format';
 import { pitchRows } from '@/lib/formation';
 import { POSITIONS, type Position } from '@/lib/scoring';
-import { teamOfTheWeek } from '@/lib/teamOfWeek';
 import { ordinal } from '@/lib/home';
 import {
   benchOfTheWeek,
@@ -12,6 +12,7 @@ import {
   priceMovers,
   sidePrices,
   resultLine,
+  sideLineup,
   type PriceMove,
   type SideFixture,
   type TeamWeek,
@@ -98,10 +99,10 @@ export function WrapCard({
               Winner of the week
             </span>
             <span
-              className="truncate font-display font-extrabold uppercase leading-none"
-              style={{ fontSize: winner.team_name.length > 12 ? 24 : 30 }}
+              className="font-display font-extrabold uppercase leading-none"
+              style={{ fontSize: 30 }}
             >
-              {winner.team_name}
+              <FitText lines={2}>{winner.team_name}</FitText>
             </span>
           </span>
           <span className="flex flex-col items-end leading-none">
@@ -171,6 +172,7 @@ export function SideWeekCard({
   potm,
   bought,
   formations,
+  starters,
 }: {
   gw: string;
   side: { id: number; short_name: string };
@@ -185,6 +187,8 @@ export function SideWeekCard({
   bought: Map<number, number>;
   /** The league's allowed formations ("4-4-2"). */
   formations: string[];
+  /** The 11 a manager chose to start; left out, the best 11. */
+  starters?: number[];
 }) {
   const ranked = [...played].sort(
     (a, b) => b.points - a.points || a.player.name.localeCompare(b.player.name),
@@ -215,28 +219,31 @@ export function SideWeekCard({
     bought: r.player.id === boughtMost,
   });
   // England Hockey doesn't say who started or where, so the side's best 11 in
-  // an allowed formation (as Team of the Week), the rest on the bench.
+  // an allowed formation (as Team of the Week), or the 11 a manager chose; the
+  // rest on the bench.
   const byId = new Map(played.map((r) => [r.player.id, r]));
-  const team = teamOfTheWeek(
-    ranked.map((r) => ({
-      player_id: r.player.id,
+  const lineup = sideLineup(
+    played.map((r) => ({
+      id: r.player.id,
       name: r.player.name,
       position: r.player.position as Position,
       points: r.points,
     })),
     formations,
+    starters,
   );
-  const chosen = new Set(team?.picks.map((p) => p.player_id));
-  const laid = pitchRows(team?.picks ?? [], team?.formation ?? formations[0]);
+  const laid = pitchRows(
+    lineup.starters.map((id) => ({ id, position: byId.get(id)!.player.position as Position })),
+    lineup.formation,
+  );
   const rows = Object.fromEntries(
     POSITIONS.map((pos) => [
       pos,
-      laid[pos].map((p, i): PitchSlot =>
-        p ? slot(byId.get(p.player_id)!) : { key: `${pos}${i}`, position: pos, name: null },
-      ),
+      // A position the side was short of is left out, not an empty "+" shirt.
+      laid[pos].flatMap((p) => (p ? [slot(byId.get(p.id)!)] : [])),
     ]),
   ) as Record<Position, PitchSlot[]>;
-  const bench = ranked.filter((r) => !chosen.has(r.player.id)).map(slot);
+  const bench = lineup.bench.map((id) => slot(byId.get(id)!));
   return (
     <CardFrame
       kicker={`Felixstowe HC Fantasy · ${gw}`}
@@ -246,7 +253,7 @@ export function SideWeekCard({
         picked && pickedBy
           ? `Most picked: ${shortName(picked.player.name)}`
           : `${side.short_name} managers: ${theirs.length}`,
-        theirs[0] ? `Best: ${theirs[0].team_name} ${theirs[0].points}` : '',
+        theirs[0] ? `Best: ${theirs[0].team_name} - ${theirs[0].points} pts` : '',
       ]}
       footKey={
         played.length ? (

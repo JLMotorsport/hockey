@@ -130,3 +130,41 @@ describe('deadline message', () => {
     expect(text).not.toMatch(/No game|flagged|saved/);
   });
 });
+
+describe('a side card line-up', () => {
+  const pl = (id: number, position: 'GK' | 'DEF' | 'MID' | 'FWD', points: number) => ({
+    id,
+    name: `P${id}`,
+    position,
+    points,
+  });
+  const squad = [
+    pl(1, 'GK', 2),
+    pl(2, 'GK', 0),
+    ...[3, 4, 5, 6, 7].map((id, i) => pl(id, 'DEF', 9 - i)),
+    ...[8, 9, 10, 11, 12].map((id, i) => pl(id, 'MID', 9 - i)),
+    ...[13, 14, 15].map((id, i) => pl(id, 'FWD', 9 - i)),
+  ];
+  const formations = ['4-4-2', '4-3-3', '3-4-3', '3-5-2', '5-3-2', '4-5-1', '5-4-1'];
+  it('picks the best 11 in an allowed formation, the rest on the bench', async () => {
+    const { sideLineup } = await import('@/lib/shareCards');
+    const l = sideLineup(squad, formations);
+    expect(l.starters).toHaveLength(11);
+    expect(l.bench).toHaveLength(4);
+    expect(l.starters).toContain(1);
+    expect(l.bench).toContain(2);
+  });
+  it('keeps a manager’s choice, and only swaps that still make a formation', async () => {
+    const { sideLineup, swapOn } = await import('@/lib/shareCards');
+    const auto = sideLineup(squad, formations);
+    const benchMid = auto.bench.find((id) => squad.find((p) => p.id === id)!.position === 'MID')!;
+    const startingMid = auto.starters.find(
+      (id) => squad.find((p) => p.id === id)!.position === 'MID',
+    )!;
+    const next = swapOn(squad, formations, auto.starters, benchMid, startingMid)!;
+    expect(next).toContain(benchMid);
+    expect(sideLineup(squad, formations, next).starters).toContain(benchMid);
+    // The keeper off for an outfield player: no keeper, no.
+    expect(swapOn(squad, formations, auto.starters, benchMid, 1)).toBeNull();
+  });
+});

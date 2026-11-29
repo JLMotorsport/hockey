@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { FitText } from '@/components/FitText';
 import { Sheet } from '@/components/Sheet';
 import { canShareFiles, renderCard, SOCIAL } from '@/lib/shareImage';
 
@@ -45,11 +46,12 @@ export function CardFrame({
           >
             {kicker}
           </p>
-          <p className="m-0 truncate font-extrabold" style={{ fontSize: 42 }}>
-            {title}
+          {/* Names shrink to fit rather than being cut off. */}
+          <p className="m-0 font-extrabold" style={{ fontSize: 42 }}>
+            <FitText>{title}</FitText>
           </p>
-          <p className="m-0 mt-1 truncate font-bold" style={{ fontSize: 19, opacity: 0.9 }}>
-            {sub}
+          <p className="m-0 mt-1 font-bold" style={{ fontSize: 19, opacity: 0.9 }}>
+            <FitText>{sub}</FitText>
           </p>
         </div>
       </div>
@@ -62,7 +64,9 @@ export function CardFrame({
           <span className="shrink-0 whitespace-nowrap" style={{ opacity: 0.75 }}>
             {foot[0]}
           </span>
-          <span className="min-w-0 truncate text-right">{foot[1]}</span>
+          <span className="min-w-0 flex-1 text-right">
+            <FitText>{foot[1]}</FitText>
+          </span>
         </div>
         {footKey && (
           <div className="flex items-center gap-4" style={{ fontSize: 14.5, opacity: 0.85 }}>
@@ -90,14 +94,11 @@ export function CardTile({ title, big, small }: { title: string; big: string; sm
       <span className="font-display" style={label}>
         {title}
       </span>
-      <span
-        className="truncate font-display font-extrabold uppercase leading-none"
-        style={{ fontSize: 26 }}
-      >
-        {big}
+      <span className="font-display font-extrabold uppercase leading-none" style={{ fontSize: 26 }}>
+        <FitText lines={2}>{big}</FitText>
       </span>
-      <span className="truncate" style={{ fontSize: 16, opacity: 0.9 }}>
-        {small}
+      <span style={{ fontSize: 16, opacity: 0.9 }}>
+        <FitText lines={2}>{small}</FitText>
       </span>
     </div>
   );
@@ -130,7 +131,9 @@ export function CardRow({
           {mark}
         </span>
       )}
-      <span className="min-w-0 flex-1 truncate font-bold">{name}</span>
+      <span className="min-w-0 flex-1 font-bold">
+        <FitText>{name}</FitText>
+      </span>
       {note && (
         <span className="shrink-0" style={{ fontSize: 16, opacity: 0.85 }}>
           {note}
@@ -156,11 +159,17 @@ export function CardSheet({
   fileName,
   onClose,
   children,
+  extra,
+  renderKey = '',
 }: {
   title: string;
   fileName: string;
   onClose: () => void;
   children: ReactNode;
+  /** Controls under the preview (choosing a side's bench). */
+  extra?: ReactNode;
+  /** Changes when the card's content does, so the picture is made again. */
+  renderKey?: string;
 }) {
   const card = useRef<HTMLDivElement>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
@@ -171,6 +180,7 @@ export function CardSheet({
 
   useEffect(() => {
     let cancelled = false;
+    setBlob(null);
     const t = setTimeout(() => {
       const node = card.current?.firstElementChild as HTMLElement | null;
       if (!node) return;
@@ -182,7 +192,7 @@ export function CardSheet({
       cancelled = true;
       clearTimeout(t);
     };
-  }, []);
+  }, [renderKey]);
 
   async function share() {
     const node = card.current?.firstElementChild as HTMLElement | null;
@@ -232,6 +242,7 @@ export function CardSheet({
               {children}
             </div>
           </div>
+          {extra}
           {error && (
             <p className="m-0 text-sm font-semibold text-[#b3261e] dark:text-[#ff8a97]">{error}</p>
           )}
