@@ -133,6 +133,32 @@ export function PlayerDetail({
     const id = m.fixture?.gameweek_id;
     if (id) byWeek.set(id, (byWeek.get(id) ?? 0) + total(lines(m, player.position)));
   }
+  // Points history, newest first: each match, with its gameweek's training on
+  // that gameweek's last match, and a row for a week they only trained (0048).
+  type HistoryRow = {
+    gameweek: number;
+    date: string;
+    match: (typeof matches)[number] | null;
+    training: number;
+  };
+  const historyRows: HistoryRow[] = [];
+  const trainedWeeks = new Map(trainingWeeks ?? []);
+  for (const m of [...matches].reverse()) {
+    const gw = m.fixture?.gameweek_id ?? 0;
+    const training = trainedWeeks.get(gw) ?? 0;
+    trainedWeeks.delete(gw);
+    historyRows.push({
+      gameweek: gw,
+      date: m.fixture?.kickoff.slice(0, 10) ?? '',
+      match: m,
+      training,
+    });
+  }
+  for (const [gw, training] of trainedWeeks) {
+    const g = all.find((x) => x.id === gw);
+    if (g) historyRows.push({ gameweek: gw, date: g.start_date, match: null, training });
+  }
+  historyRows.sort((a, b) => b.date.localeCompare(a.date));
   // Training counts in each gameweek's points, as in the game (0048).
   for (const [id, pts] of trainingWeeks ?? []) byWeek.set(id, (byWeek.get(id) ?? 0) + pts);
   const weeks = all.filter((g) => byWeek.has(g.id));
@@ -417,8 +443,8 @@ export function PlayerDetail({
       )}
 
       <section>
-        <h3 className="mb-2 font-display text-lg font-bold uppercase">Match history</h3>
-        {matches.length ? (
+        <h3 className="mb-2 font-display text-lg font-bold uppercase">Points history</h3>
+        {historyRows.length ? (
           <table className="table text-sm">
             <thead>
               <tr>
@@ -426,11 +452,27 @@ export function PlayerDetail({
                 <th>Match</th>
                 <th className="num">G</th>
                 <th>Cards</th>
+                <th className="num" title="Training">
+                  Tr
+                </th>
                 <th className="num">Pts</th>
               </tr>
             </thead>
             <tbody>
-              {[...matches].reverse().map((m) => {
+              {historyRows.map((row) => {
+                if (!row.match) {
+                  return (
+                    <tr key={`t${row.gameweek}`}>
+                      <td className="whitespace-nowrap">{formatShortDate(row.date)}</td>
+                      <td className="muted">Training only</td>
+                      <td />
+                      <td />
+                      <td className="num">+{row.training}</td>
+                      <td className="num font-bold">{row.training}</td>
+                    </tr>
+                  );
+                }
+                const m = row.match;
                 const f = m.fixture;
                 const cards = [
                   ...Array<string>(m.green_cards).fill('G'),
@@ -456,14 +498,17 @@ export function PlayerDetail({
                     </td>
                     <td className="num">{m.goals || ''}</td>
                     <td className="text-xs">{cards}</td>
-                    <td className="num font-bold">{total(lines(m, player.position))}</td>
+                    <td className="num">{row.training ? `+${row.training}` : ''}</td>
+                    <td className="num font-bold">
+                      {total(lines(m, player.position)) + row.training}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         ) : (
-          <p className="muted text-sm">No matches yet this season.</p>
+          <p className="muted text-sm">No points yet this season.</p>
         )}
       </section>
     </div>
