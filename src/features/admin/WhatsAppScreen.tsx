@@ -13,6 +13,8 @@ import {
   useGameweekScores,
   useGameweekSides,
   useGameweekSummary,
+  useGameweekTraining,
+  useSettings,
   usePlayerFlags,
   usePlayerMarket,
   usePlayers,
@@ -76,6 +78,9 @@ export function WhatsAppScreen() {
   const summary = useGameweekSummary(last?.id);
   const ownership = useGameweekOwnership(last?.id);
   const scores = useGameweekScores(last?.id);
+  const settings = useSettings();
+  // Training counts in a player's points, as it does in the game (0048).
+  const training = useGameweekTraining(last, all, settings.data?.training_from);
   const played = useGameweekSides(last?.id);
   const moves = usePriceMoves(priced?.id);
 
@@ -131,7 +136,13 @@ export function WhatsAppScreen() {
   }
 
   const teams = (summary.data ?? []) as TeamWeek[];
-  const points = new Map((scores.data ?? []).map((r) => [r.player_id ?? 0, r.points ?? 0]));
+  // Match points plus that gameweek's training, for the players who played.
+  const points = new Map(
+    (scores.data ?? []).map((r) => [
+      r.player_id ?? 0,
+      (r.points ?? 0) + (training.data?.get(r.player_id ?? 0) ?? 0),
+    ]),
+  );
   const lastLabel = last ? label(last) : '';
   const picked = sideList.find((s) => s.id === side);
   const pricedDate = pricedAt ? dayOf(pricedAt) : '';

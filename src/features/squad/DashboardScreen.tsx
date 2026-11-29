@@ -119,7 +119,9 @@ export function DashboardScreen() {
   const player = (id: number) => players.data?.find((p) => p.id === id);
   const sideOf = (id: number) =>
     sides.data?.find((x) => x.id === player(id)?.side_id)?.short_name ?? '';
-  const starters = viewedRows.filter((r) => r.counts);
+  // The players who scored for the team: those who count, and a starter who
+  // didn't play keeps their training (0044).
+  const starters = viewedRows.filter((r) => r.counts || r.bench_order === null);
   const armband = viewedRows.find((r) => r.doubled) ?? viewedRows.find((r) => r.is_captain);
   const buy =
     viewedIndex > 0

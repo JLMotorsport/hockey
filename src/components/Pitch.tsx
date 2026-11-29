@@ -304,6 +304,8 @@ export interface PitchSlot {
   subDark?: boolean;
   /** Plate style: the strip is information (opponent, price), so grey, never points red. */
   subInfo?: boolean;
+  /** Gold strip: the top scorer on a share card. */
+  subGold?: boolean;
   captain?: boolean;
   /** Small badge on the shirt; defaults to "C" for the captain. */
   badge?: string;
@@ -392,7 +394,7 @@ export function PlayerSpot({
             </span>
             {slot.sub !== undefined && (
               <span
-                className={`block px-0.5 ${compact ? 'py-px sm:py-0.5' : 'py-0.5'} font-display text-[0.7rem] font-bold leading-tight text-white sm:text-xs ${slot.flag === 'out' ? 'bg-[#b3261e]' : slot.flag === 'doubtful' ? 'bg-[#8a5200]' : slot.subInfo ? (slot.subMuted ? 'bg-[#6b7280]' : 'bg-[#4a505c]') : slot.subMuted ? 'bg-[#5b6270]' : 'bg-[#d91414]'}`}
+                className={`block px-0.5 ${compact ? 'py-px sm:py-0.5' : 'py-0.5'} font-display text-[0.7rem] font-bold leading-tight sm:text-xs ${slot.subGold ? 'bg-[#ffd400] text-[#14181f]' : 'text-white'} ${slot.subGold ? '' : slot.flag === 'out' ? 'bg-[#b3261e]' : slot.flag === 'doubtful' ? 'bg-[#8a5200]' : slot.subInfo ? (slot.subMuted ? 'bg-[#6b7280]' : 'bg-[#4a505c]') : slot.subMuted ? 'bg-[#5b6270]' : 'bg-[#d91414]'}`}
               >
                 <FitText>{slot.sub}</FitText>
               </span>

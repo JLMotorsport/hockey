@@ -1,4 +1,6 @@
+import { Pitch, type PitchSlot } from '@/components/Pitch';
 import { shortName } from '@/lib/format';
+import { POSITIONS, type Position } from '@/lib/scoring';
 import { ordinal } from '@/lib/home';
 import {
   captainFail,
@@ -149,7 +151,7 @@ export function WrapCard({
   );
 }
 
-/** Board 4: a side's week, for that team's own chat. */
+/** Board 9: a side's week on a pitch, everyone who played, top scorer in gold. */
 export function SideWeekCard({
   gw,
   side,
@@ -161,7 +163,7 @@ export function SideWeekCard({
   gw: string;
   side: { id: number; short_name: string };
   fixtures: SideFixture[];
-  /** The players who played for the side that week, with their points. */
+  /** The players who played for the side that week, with their points (training in). */
   played: { player: CardPlayer; points: number }[];
   ownership: Map<number, { picked: number; captained: number }>;
   teams: TeamWeek[];
@@ -169,59 +171,43 @@ export function SideWeekCard({
   const ranked = [...played].sort(
     (a, b) => b.points - a.points || a.player.name.localeCompare(b.player.name),
   );
-  const top = ranked[0];
+  const best = ranked[0]?.points;
   const picked = [...played].sort(
     (a, b) => (ownership.get(b.player.id)?.picked ?? 0) - (ownership.get(a.player.id)?.picked ?? 0),
   )[0];
   const pickedBy = picked ? (ownership.get(picked.player.id)?.picked ?? 0) : 0;
   const theirs = teams.filter((t) => t.side_id === side.id).sort((a, b) => b.points - a.points);
-  const shown = ranked.slice(0, 6);
-  const note = (id: number) => {
-    const c = ownership.get(id)?.captained ?? 0;
-    return c ? `captained by ${c}` : '';
-  };
+  // England Hockey doesn't say who started or where: everyone, by fantasy position.
+  const rows = Object.fromEntries(
+    POSITIONS.map((pos) => [
+      pos,
+      ranked
+        .filter((r) => r.player.position === pos)
+        .map((r): PitchSlot => ({
+          key: `p${r.player.id}`,
+          position: pos,
+          name: shortName(r.player.name),
+          sub: String(r.points),
+          subGold: r.points === best && best > 0,
+        })),
+    ]),
+  ) as Record<Position, PitchSlot[]>;
   return (
     <CardFrame
       kicker={`Felixstowe HC Fantasy · ${gw}`}
       title={`${side.short_name} this week`}
       sub={resultLine(fixtures)}
       foot={[
-        `${side.short_name} managers: ${theirs.length}`,
-        theirs[0] ? `Best: ${theirs[0].team_name}, ${theirs[0].points}` : '',
+        picked && pickedBy
+          ? `Most picked: ${shortName(picked.player.name)}`
+          : `${side.short_name} managers: ${theirs.length}`,
+        theirs[0] ? `Best: ${theirs[0].team_name} ${theirs[0].points}` : '',
       ]}
     >
       {played.length ? (
-        <>
-          <div className="mt-1 flex gap-2.5">
-            <CardTile
-              title="Top scorer"
-              big={top ? shortName(top.player.name) : '-'}
-              small={top ? `${top.points} pts` : ''}
-            />
-            <CardTile
-              title="Most picked"
-              big={picked && pickedBy ? shortName(picked.player.name) : '-'}
-              small={picked && pickedBy ? `in ${pickedBy} of ${plural(teams.length, 'team')}` : ''}
-            />
-          </div>
-          <CardLabel>Every {side.short_name} player&apos;s points</CardLabel>
-          <div className="flex flex-col">
-            {shown.map((r, i) => (
-              <CardRow
-                key={r.player.id}
-                mark={String(i + 1)}
-                name={r.player.name}
-                note={note(r.player.id)}
-                value={String(r.points)}
-              />
-            ))}
-          </div>
-          {ranked.length > shown.length && (
-            <span className="mt-2" style={{ fontSize: 16, opacity: 0.9 }}>
-              and {ranked.length - shown.length} more
-            </span>
-          )}
-        </>
+        <div className="-mx-6 mb-0 mt-1 min-h-0 flex-1">
+          <Pitch rows={rows} fit />
+        </div>
       ) : (
         <p className="mt-6" style={{ fontSize: 22, opacity: 0.9 }}>
           No points for {side.short_name} this gameweek.
