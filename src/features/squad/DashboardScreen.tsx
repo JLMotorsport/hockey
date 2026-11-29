@@ -22,6 +22,7 @@ import {
   useChips,
   useSettings,
   useSquad,
+  useGameweekSides,
   useGameweekSummary,
   useTransferHits,
 } from '@/lib/queries';
@@ -82,6 +83,9 @@ export function DashboardScreen() {
   const summary = useGameweekSummary(
     viewing && !viewingUpcoming && sharing ? viewing.id : undefined,
   );
+  const playedFor = useGameweekSides(
+    viewing && !viewingUpcoming && sharing ? viewing.id : undefined,
+  );
 
   if (!session) return <Navigate to="/login" replace />;
   if (gameweeks.isLoading || players.isLoading || sides.isLoading) return <Loading />;
@@ -117,8 +121,12 @@ export function DashboardScreen() {
     (viewedIndex > 0 ? (history[viewedIndex - 1]?.data ?? []) : []).map((r) => r.player_id),
   );
   const player = (id: number) => players.data?.find((p) => p.id === id);
+  // The side(s) they played for that week; their usual side if they didn't play.
   const sideOf = (id: number) =>
-    sides.data?.find((x) => x.id === player(id)?.side_id)?.short_name ?? '';
+    (playedFor.data?.get(id) ?? [player(id)?.side_id ?? 0])
+      .map((sid) => sides.data?.find((x) => x.id === sid)?.short_name)
+      .filter(Boolean)
+      .join('/');
   // The players who scored for the team: those who count, and a starter who
   // didn't play keeps their training (0044).
   const starters = viewedRows.filter((r) => r.counts || r.bench_order === null);

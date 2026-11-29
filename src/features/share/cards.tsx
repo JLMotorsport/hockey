@@ -39,6 +39,7 @@ export function WrapCard({
   points,
   players,
   sideShort,
+  playedFor,
 }: {
   gw: string;
   date: string;
@@ -47,8 +48,16 @@ export function WrapCard({
   points: Map<number, number>;
   players: Map<number, CardPlayer>;
   sideShort: Map<number, string>;
+  /** The sides each player actually played for that gameweek ("M2/M1" for two games). */
+  playedFor: Map<number, number[]>;
 }) {
   const w = gameweekWrap(teams);
+  // The side(s) they played for that week; their usual side if they only trained.
+  const sidesOf = (id: number) =>
+    (playedFor.get(id) ?? [players.get(id)?.side_id ?? 0])
+      .map((x) => sideShort.get(x))
+      .filter(Boolean)
+      .join('/');
   const fail = captainFail(teams, points);
   const star = [...points]
     .filter(([id]) => players.has(id))
@@ -124,11 +133,7 @@ export function WrapCard({
         <CardTile
           title="Player of the week"
           big={star ? name(star[0]) : '-'}
-          small={
-            star
-              ? `${sideShort.get(players.get(star[0])?.side_id ?? 0) ?? ''} · ${star[1]} pts`
-              : ''
-          }
+          small={star ? `${sidesOf(star[0])} · ${star[1]} pts` : ''}
         />
       </div>
       <div className="mt-2.5 flex gap-2.5">

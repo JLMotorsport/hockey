@@ -304,6 +304,7 @@ export function WhatsAppScreen() {
             points={points}
             players={byId}
             sideShort={sideShort}
+            playedFor={played.data ?? new Map()}
           />
         </CardSheet>
       )}
