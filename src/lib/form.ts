@@ -78,6 +78,13 @@ export function formByPlayer(
   return out;
 }
 
+/** A week off entered as a fixture against "Bye": never a result, whatever its score. */
+export const isBye = (opponent?: string) => /^\s*bye\s*$/i.test(opponent ?? '');
+
+/** A bye is over once its day has come; no score needed. */
+export const byeDone = (f: { opponent: string; kickoff: string }, now = new Date()) =>
+  isBye(f.opponent) && new Date(f.kickoff) <= now;
+
 export type Result = 'W' | 'D' | 'L';
 
 export interface ResultLike {
@@ -91,15 +98,13 @@ export interface ResultLike {
   opponent?: string;
 }
 
-/** A week off entered as a fixture against "Bye". */
-export const isBye = (opponent?: string) => /^\s*bye\s*$/i.test(opponent ?? '');
-
-/** Won, drew or lost; null until there's a score. */
+/** Won, drew or lost; null until there's a score, and always for a bye. */
 export function resultOf(f: {
   goals_for: number | null;
   goals_against: number | null;
+  opponent?: string;
 }): Result | null {
-  if (f.goals_for === null || f.goals_against === null) return null;
+  if (f.goals_for === null || f.goals_against === null || isBye(f.opponent)) return null;
   return f.goals_for > f.goals_against ? 'W' : f.goals_for < f.goals_against ? 'L' : 'D';
 }
 

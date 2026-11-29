@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorText, FormBoxes, Loading, PosBadge } from '@/components/ui';
 import { formatShortDate, formatWeekdayTime, gameweekLabel } from '@/lib/format';
-import { fixtureLabel, opponentName, sideForm, sideFormWalkovers } from '@/lib/form';
+import {
+  byeDone,
+  fixtureLabel,
+  isBye,
+  opponentName,
+  resultOf,
+  sideForm,
+  sideFormWalkovers,
+} from '@/lib/form';
 import {
   nextOpenGameweek,
   useProfileSides,
@@ -333,7 +341,9 @@ export function FixturesScreen() {
   const sideShort = new Map(sideList.map((s) => [s.id, s.short_name]));
   const all = gameweeks.data ?? [];
   const list = fixtures.data ?? [];
-  const played = (f: (typeof list)[number]) => f.goals_for !== null && f.goals_against !== null;
+  // A bye is done once its day comes (no score needed, and any score is ignored).
+  const played = (f: (typeof list)[number]) =>
+    byeDone(f) || (!isBye(f.opponent) && f.goals_for !== null && f.goals_against !== null);
   const upcoming = all.filter((gw) => list.some((f) => f.gameweek_id === gw.id && !played(f)));
   const results = all
     .filter((gw) => list.some((f) => f.gameweek_id === gw.id && played(f)))
@@ -416,15 +426,9 @@ export function FixturesScreen() {
             </div>
             <ul>
               {games.map((f) => {
-                const res =
-                  f.goals_for === null || f.goals_against === null
-                    ? null
-                    : f.goals_for > f.goals_against
-                      ? 'W'
-                      : f.goals_for < f.goals_against
-                        ? 'L'
-                        : 'D';
-                const place = fdr.show && !res ? fdr.places.get(f.id) : undefined;
+                const res = resultOf(f);
+                const bye = isBye(f.opponent);
+                const place = fdr.show && !res && !bye ? fdr.places.get(f.id) : undefined;
                 const rated = place
                   ? difficulty(place.position, place.teams, f.is_home, place.ours)
                   : null;
@@ -479,6 +483,8 @@ export function FixturesScreen() {
                             ›
                           </span>
                         </>
+                      ) : bye ? (
+                        <span className="muted whitespace-nowrap text-sm">No game, no points</span>
                       ) : (
                         <>
                           <span className="muted whitespace-nowrap text-sm tabular-nums">

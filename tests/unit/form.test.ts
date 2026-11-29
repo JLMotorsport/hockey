@@ -109,3 +109,14 @@ describe('a bye in the form', () => {
     expect(sideFormWalkovers(fixtures, 2)).toEqual([false, false]);
   });
 });
+
+describe('a bye as a fixture', () => {
+  it('has no result, and is done once its day comes', async () => {
+    const { byeDone, resultOf } = await import('@/lib/form');
+    expect(resultOf({ goals_for: 0, goals_against: 0, opponent: 'Bye' })).toBeNull();
+    expect(resultOf({ goals_for: 0, goals_against: 0, opponent: 'Ipswich 2' })).toBe('D');
+    const bye = { opponent: 'Bye', kickoff: '2026-11-21T12:00:00Z' };
+    expect(byeDone(bye, new Date('2026-11-20T12:00:00Z'))).toBe(false);
+    expect(byeDone(bye, new Date('2026-11-22T12:00:00Z'))).toBe(true);
+  });
+});

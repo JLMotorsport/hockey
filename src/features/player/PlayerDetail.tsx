@@ -3,7 +3,7 @@ import { Sheet } from '@/components/Sheet';
 import { FormBoxes, Loading, PosBadge, PriceTrend } from '@/components/ui';
 import { formatShortDate, formatWeekdayTime, gameweekLabel } from '@/lib/format';
 import type { ReactNode } from 'react';
-import { fixtureLabel, formByPlayer, opponentName } from '@/lib/form';
+import { fixtureLabel, formByPlayer, isBye, opponentName } from '@/lib/form';
 import {
   lockedGameweeks,
   nextOpenGameweek,
@@ -140,7 +140,11 @@ export function PlayerDetail({
   const resultWeeks = lockedGameweeks(all)
     .filter((g) =>
       (fixtures.data ?? []).some(
-        (f) => f.gameweek_id === g.id && f.goals_for !== null && f.goals_against !== null,
+        (f) =>
+          f.gameweek_id === g.id &&
+          f.goals_for !== null &&
+          f.goals_against !== null &&
+          !isBye(f.opponent),
       ),
     )
     .slice(-5);

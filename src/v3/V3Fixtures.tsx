@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ErrorText, Loading } from '@/components/ui';
 import { formatShortDate, formatWeekdayTime, gameweekLabel } from '@/lib/format';
-import { opponentName, resultOf, sideForm } from '@/lib/form';
+import { byeDone, isBye, opponentName, resultOf, sideForm } from '@/lib/form';
 import { MatchSheet } from '@/features/league/MatchSheet';
 import { useFixtures, useGameweeks, useSides } from '@/lib/queries';
 
@@ -23,7 +23,9 @@ export function V3Fixtures() {
   const order = new Map(sideList.map((s) => [s.id, s.sort_order]));
   const all = gameweeks.data ?? [];
   const list = fixtures.data ?? [];
-  const played = (f: (typeof list)[number]) => f.goals_for !== null && f.goals_against !== null;
+  // A bye is done once its day comes (no score needed, and any score is ignored).
+  const played = (f: (typeof list)[number]) =>
+    byeDone(f) || (!isBye(f.opponent) && f.goals_for !== null && f.goals_against !== null);
   const upcoming = all.filter((gw) => list.some((f) => f.gameweek_id === gw.id && !played(f)));
   const results = all
     .filter((gw) => list.some((f) => f.gameweek_id === gw.id && played(f)))
@@ -150,7 +152,7 @@ export function V3Fixtures() {
                         </>
                       ) : (
                         <span className="v3-num whitespace-nowrap text-[13px] text-[rgb(var(--v3-mut))]">
-                          {formatWeekdayTime(f.kickoff)}
+                          {isBye(f.opponent) ? 'No game' : formatWeekdayTime(f.kickoff)}
                         </span>
                       )}
                     </button>
