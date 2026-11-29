@@ -2,9 +2,10 @@ import { seasonStats, type StatRow } from './playerStats';
 import { isActive, type FlagStatus, type PlayerFlag } from './playerStatus';
 import type { FdrPlace } from './fdr';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { DEFAULT_FORMATIONS } from './formation';
 import { ukToday } from './gameweek';
-import { trainingPoints } from './training';
+import { trainingByGameweek, trainingPoints } from './training';
 import { requireSupabase } from './supabase';
 import type { Position } from './scoring';
 import type { Database } from '@/types/database';
@@ -245,7 +246,63 @@ export function useLeagueTable() {
   });
 }
 
+/**
+ * Every player's training points per gameweek (0048), for locked gameweeks
+ * from training_from: player id -> gameweek id -> points. Training counts in
+ * every gameweek total the app shows, as it does in the game.
+ */
+export function useTrainingByWeek() {
+  const gameweeks = useGameweeks();
+  const settings = useSettings();
+  return useQuery({
+    queryKey: ['training-by-week', gameweeks.dataUpdatedAt, settings.data?.training_from ?? ''],
+    enabled: Boolean(gameweeks.data && settings.data),
+    queryFn: async () => {
+      let rows: { player_id: number; trained_on: string; session: number }[];
+      try {
+        rows = await fetchAll((from, to) =>
+          requireSupabase()
+            .from('training_attendance')
+            .select('player_id, trained_on, session')
+            .order('trained_on')
+            .order('player_id')
+            .order('session')
+            .range(from, to),
+        );
+      } catch {
+        rows = [];
+      }
+      return trainingByGameweek(rows, gameweeks.data ?? [], settings.data?.training_from, (iso) =>
+        ukToday(new Date(iso)),
+      );
+    },
+  });
+}
+
+/** Each player's season points: match points plus training. */
 export function useSeasonPoints() {
+  const match = useSeasonMatchPoints();
+  const training = useTrainingByWeek();
+  const data = useMemo(
+    () =>
+      match.data
+        ? (() => {
+            const out = new Map(match.data);
+            for (const [id, weeks] of training.data ?? new Map<number, Map<number, number>>()) {
+              let sum = 0;
+              for (const v of weeks.values()) sum += v;
+              out.set(id, (out.get(id) ?? 0) + sum);
+            }
+            return out;
+          })()
+        : undefined,
+    [match.data, training.data],
+  );
+  return { ...match, data };
+}
+
+/** Season match points only (prices are set from these, 0006). */
+function useSeasonMatchPoints() {
   return useQuery({
     queryKey: keys.seasonPoints,
     queryFn: async () => {
@@ -606,8 +663,38 @@ async function fetchAll<T>(
   }
 }
 
-/** Every player's points in every gameweek they played. */
+/**
+ * Every player's points in every gameweek they scored in: match points plus
+ * that gameweek's training (a player who only trained has a row too).
+ */
 export function useAllGameweekPoints() {
+  const match = useAllGameweekMatchPoints();
+  const training = useTrainingByWeek();
+  const data = useMemo(
+    () =>
+      match.data
+        ? (() => {
+            const key = (p: number, g: number) => `${p}:${g}`;
+            const rows = new Map(
+              match.data.map((r) => [key(r.player_id, r.gameweek_id), { ...r }]),
+            );
+            for (const [player_id, weeks] of training.data ??
+              new Map<number, Map<number, number>>())
+              for (const [gameweek_id, pts] of weeks) {
+                const row = rows.get(key(player_id, gameweek_id));
+                if (row) row.points += pts;
+                else rows.set(key(player_id, gameweek_id), { player_id, gameweek_id, points: pts });
+              }
+            return [...rows.values()];
+          })()
+        : undefined,
+    [match.data, training.data],
+  );
+  return { ...match, data };
+}
+
+/** Match points only, per player per gameweek played. */
+function useAllGameweekMatchPoints() {
   return useQuery({
     queryKey: ['all-gameweek-points'],
     queryFn: async () =>
@@ -683,7 +770,8 @@ export function useFixturesWithStats(gameweekId: number | undefined) {
 
 /** Ids of gameweeks that have any points recorded. */
 export function useScoredGameweeks() {
-  const all = useAllGameweekPoints();
+  // Gameweeks with match points in (training alone doesn't make one scored).
+  const all = useAllGameweekMatchPoints();
   return { ...all, data: all.data ? new Set(all.data.map((r) => r.gameweek_id)) : undefined };
 }
 

@@ -140,3 +140,32 @@ describe('the training days in a gameweek', () => {
     expect(scheduledDays(null, '2026-11-21')).toEqual(['2026-11-15', '2026-11-17', '2026-11-19']);
   });
 });
+
+describe('training by gameweek', () => {
+  it('counts each locked gameweek from training_from, capped', async () => {
+    const { trainingByGameweek } = await import('@/lib/training');
+    const gws = [
+      { id: 10, start_date: '2026-11-14', deadline: '2026-11-14T10:30:00Z' },
+      { id: 11, start_date: '2026-11-21', deadline: '2026-11-21T10:30:00Z' },
+      { id: 12, start_date: '2026-11-28', deadline: '2026-11-28T10:30:00Z' },
+    ];
+    const t = (player_id: number, trained_on: string, session = 1) => ({
+      player_id,
+      trained_on,
+      session,
+    });
+    const rows = [
+      t(1, '2026-11-10'), // GW10: before training_from
+      t(1, '2026-11-17'),
+      t(1, '2026-11-17', 2),
+      t(1, '2026-11-24'),
+      t(2, '2026-11-26'),
+    ];
+    const uk = (iso: string) => iso.slice(0, 10);
+    const out = trainingByGameweek(rows, gws, '2026-11-21', uk, new Date('2026-11-25T12:00:00Z'));
+    expect(out.get(1)).toEqual(new Map([[11, 2]]));
+    // GW12's deadline hasn't passed yet.
+    expect(out.get(2)).toBeUndefined();
+    expect(trainingByGameweek(rows, gws, null, uk).size).toBe(0);
+  });
+});

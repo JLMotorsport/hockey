@@ -145,13 +145,11 @@ export function WhatsAppScreen() {
   }
 
   const teams = (summary.data ?? []) as TeamWeek[];
-  // Match points plus that gameweek's training, for the players who played.
-  const points = new Map(
-    (scores.data ?? []).map((r) => [
-      r.player_id ?? 0,
-      (r.points ?? 0) + (training.data?.get(r.player_id ?? 0) ?? 0),
-    ]),
-  );
+  // Match points plus that gameweek's training, for everyone with either (0048).
+  const points = new Map<number, number>();
+  for (const r of scores.data ?? [])
+    points.set(r.player_id ?? 0, (points.get(r.player_id ?? 0) ?? 0) + (r.points ?? 0));
+  for (const [id, pts] of training.data ?? []) points.set(id, (points.get(id) ?? 0) + pts);
   const lastLabel = last ? label(last) : '';
   const picked = sideList.find((s) => s.id === side);
   const pricedDate = pricedAt ? dayOf(pricedAt) : '';

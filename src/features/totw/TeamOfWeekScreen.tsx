@@ -45,7 +45,7 @@ export function TeamOfWeekScreen({ v3 = false }: { v3?: boolean } = {}) {
   const gameweek = locked.find((g) => g.id === wanted) ?? locked.at(-1);
   const scores = useGameweekScores(gameweek?.id);
   const played = useGameweekSides(gameweek?.id);
-  // Training counts too, for the players who played that week (0048).
+  // Training counts too (0048).
   const training = useGameweekTraining(gameweek, all, settings.data?.training_from);
   // The image is made ahead of the tap: iPhones only open the share sheet if
   // it's asked for straight after the tap, not after seconds of drawing.
@@ -103,18 +103,15 @@ export function TeamOfWeekScreen({ v3 = false }: { v3?: boolean } = {}) {
     (played.data?.get(playerId) ?? [byId.get(playerId)?.side_id ?? 0])
       .map((id) => sideShort.get(id))
       .join('/');
-  const scorers: Scorer[] = (scores.data ?? []).flatMap((r) => {
-    const p = byId.get(r.player_id ?? 0);
-    return p
-      ? [
-          {
-            player_id: p.id,
-            name: p.name,
-            position: p.position,
-            points: (r.points ?? 0) + (training.data?.get(p.id) ?? 0),
-          },
-        ]
-      : [];
+  // Match points plus training for everyone with either (0048): a player who
+  // only trained has their training points too.
+  const totals = new Map<number, number>();
+  for (const r of scores.data ?? [])
+    totals.set(r.player_id ?? 0, (totals.get(r.player_id ?? 0) ?? 0) + (r.points ?? 0));
+  for (const [id, pts] of training.data ?? []) totals.set(id, (totals.get(id) ?? 0) + pts);
+  const scorers: Scorer[] = [...totals].flatMap(([id, points]) => {
+    const p = byId.get(id);
+    return p ? [{ player_id: p.id, name: p.name, position: p.position, points }] : [];
   });
   const best = teamOfTheWeek(scorers, settings.data?.formations ?? []);
   const star = best?.picks.reduce((top, p) => (p.points > top.points ? p : top), best.picks[0]!);

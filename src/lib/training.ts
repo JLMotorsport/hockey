@@ -173,3 +173,37 @@ export function scheduledDays(after: string | null, upTo: string): string[] {
   }
   return out;
 }
+
+/**
+ * Every player's training points per gameweek, as training_points(): for each
+ * gameweek whose deadline has passed and that starts on or after
+ * `trainingFrom`, the sessions after the previous deadline's day up to its
+ * own, at most TRAINING_CAP. Player id -> gameweek id -> points.
+ */
+export function trainingByGameweek<G extends { id: number; start_date: string; deadline: string }>(
+  rows: { player_id: number; trained_on: string; session: number }[],
+  gameweeks: G[],
+  trainingFrom: string | null | undefined,
+  ukDate: (iso: string) => string,
+  now = new Date(),
+): Map<number, Map<number, number>> {
+  const out = new Map<number, Map<number, number>>();
+  if (!trainingFrom) return out;
+  const sorted = [...gameweeks].sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const byPlayer = new Map<number, Session[]>();
+  for (const r of rows) byPlayer.set(r.player_id, [...(byPlayer.get(r.player_id) ?? []), r]);
+  sorted.forEach((g, i) => {
+    if (g.start_date < trainingFrom || new Date(g.deadline) > now) return;
+    const prev = sorted[i - 1];
+    const after = prev ? ukDate(prev.deadline) : null;
+    const upTo = ukDate(g.deadline);
+    for (const [player, sessions] of byPlayer) {
+      const pts = trainingPoints(sessions, after, upTo);
+      if (!pts) continue;
+      const m = out.get(player) ?? new Map<number, number>();
+      m.set(g.id, pts);
+      out.set(player, m);
+    }
+  });
+  return out;
+}

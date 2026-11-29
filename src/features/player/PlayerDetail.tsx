@@ -13,6 +13,7 @@ import {
   usePlayers,
   usePlayerFlags,
   usePlayerTraining,
+  useTrainingByWeek,
   useSettings,
   usePriceTrend,
   useSides,
@@ -86,6 +87,7 @@ export function PlayerDetail({
   const fdr = useDifficulty();
   const flag = usePlayerFlags().data?.get(playerId);
   const trained = usePlayerTraining(playerId).data ?? [];
+  const trainingWeeks = useTrainingByWeek().data?.get(playerId);
   const settings = useSettings();
   const player = players.data?.find((p) => p.id === playerId);
   if (!player || history.isLoading) return <Loading />;
@@ -94,7 +96,9 @@ export function PlayerDetail({
   const sideName = (id: number) => sides.data?.find((s) => s.id === id)?.name ?? '';
   const sideShort = (id: number) => sides.data?.find((s) => s.id === id)?.short_name ?? '';
   const matches = history.data ?? [];
-  const season = matches.reduce((sum, m) => sum + total(lines(m, player.position)), 0);
+  const season =
+    matches.reduce((sum, m) => sum + total(lines(m, player.position)), 0) +
+    [...(trainingWeeks?.values() ?? [])].reduce((sum, pts) => sum + pts, 0);
   const thisWeek = gameweekId ? matches.filter((m) => m.fixture?.gameweek_id === gameweekId) : [];
   const gw = all.find((g) => g.id === gameweekId);
   // Training that gameweek (0048): sessions checked in since the last deadline, at most 5.
@@ -129,6 +133,8 @@ export function PlayerDetail({
     const id = m.fixture?.gameweek_id;
     if (id) byWeek.set(id, (byWeek.get(id) ?? 0) + total(lines(m, player.position)));
   }
+  // Training counts in each gameweek's points, as in the game (0048).
+  for (const [id, pts] of trainingWeeks ?? []) byWeek.set(id, (byWeek.get(id) ?? 0) + pts);
   const weeks = all.filter((g) => byWeek.has(g.id));
   const best = Math.max(1, ...byWeek.values());
   const form = formByPlayer(
