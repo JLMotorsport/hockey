@@ -87,7 +87,12 @@ export interface ResultLike {
   goals_against: number | null;
   /** A walkover (0033): it counts as a win or loss, but nobody played. */
   walkover?: string | null;
+  /** "Bye": not a match, so never a result, whatever score it was given. */
+  opponent?: string;
 }
+
+/** A week off entered as a fixture against "Bye". */
+export const isBye = (opponent?: string) => /^\s*bye\s*$/i.test(opponent ?? '');
 
 /** Won, drew or lost; null until there's a score. */
 export function resultOf(f: {
@@ -100,7 +105,13 @@ export function resultOf(f: {
 
 function lastResults(fixtures: ResultLike[], sideId: number, n: number): ResultLike[] {
   return fixtures
-    .filter((f) => f.side_id === sideId && f.goals_for !== null && f.goals_against !== null)
+    .filter(
+      (f) =>
+        f.side_id === sideId &&
+        f.goals_for !== null &&
+        f.goals_against !== null &&
+        !isBye(f.opponent),
+    )
     .sort((a, b) => a.kickoff.localeCompare(b.kickoff))
     .slice(-n);
 }

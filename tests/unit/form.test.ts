@@ -90,3 +90,22 @@ describe('sideFormWalkovers', () => {
     expect(sideFormWalkovers(list, 4)).toEqual([true, false, false]);
   });
 });
+
+describe('a bye in the form', () => {
+  it('never counts, even marked 0-0', () => {
+    const f = (kickoff: string, opponent: string, goals_for: number, goals_against: number) => ({
+      side_id: 2,
+      kickoff,
+      opponent,
+      goals_for,
+      goals_against,
+    });
+    const fixtures = [
+      f('2026-11-07T12:00:00Z', 'Ipswich 2', 3, 1),
+      f('2026-11-14T12:00:00Z', 'Bye', 0, 0),
+      f('2026-11-21T12:00:00Z', 'March Town 1', 1, 2),
+    ];
+    expect(sideForm(fixtures, 2)).toEqual(['W', 'L']);
+    expect(sideFormWalkovers(fixtures, 2)).toEqual([false, false]);
+  });
+});
