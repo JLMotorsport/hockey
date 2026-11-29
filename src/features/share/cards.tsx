@@ -1,6 +1,8 @@
 import { Pitch, type PitchSlot } from '@/components/Pitch';
 import { shortName } from '@/lib/format';
+import { pitchRows } from '@/lib/formation';
 import { POSITIONS, type Position } from '@/lib/scoring';
+import { teamOfTheWeek } from '@/lib/teamOfWeek';
 import { ordinal } from '@/lib/home';
 import {
   captainFail,
@@ -166,6 +168,7 @@ export function SideWeekCard({
   teams,
   potm,
   bought,
+  formations,
 }: {
   gw: string;
   side: { id: number; short_name: string };
@@ -178,6 +181,8 @@ export function SideWeekCard({
   potm: Set<number>;
   /** How many more teams had each player than the gameweek before. */
   bought: Map<number, number>;
+  /** The league's allowed formations ("4-4-2"). */
+  formations: string[];
 }) {
   const ranked = [...played].sort(
     (a, b) => b.points - a.points || a.player.name.localeCompare(b.player.name),
@@ -197,24 +202,39 @@ export function SideWeekCard({
   const captained = most((id) => ownership.get(id)?.captained ?? 0);
   const boughtMost = most((id) => bought.get(id) ?? 0);
   const starHere = played.some((r) => potm.has(r.player.id));
-  // England Hockey doesn't say who started or where: everyone, by fantasy position.
+  const slot = (r: { player: CardPlayer; points: number }): PitchSlot => ({
+    key: `p${r.player.id}`,
+    position: r.player.position as Position,
+    name: shortName(r.player.name),
+    sub: String(r.points),
+    subGold: r.points === best && best > 0,
+    badge: r.player.id === captained ? 'C' : potm.has(r.player.id) ? '★' : undefined,
+    badgeLeft: r.player.id === captained && potm.has(r.player.id) ? '★' : undefined,
+    bought: r.player.id === boughtMost,
+  });
+  // England Hockey doesn't say who started or where, so the side's best 11 in
+  // an allowed formation (as Team of the Week), the rest on the bench.
+  const byId = new Map(played.map((r) => [r.player.id, r]));
+  const team = teamOfTheWeek(
+    ranked.map((r) => ({
+      player_id: r.player.id,
+      name: r.player.name,
+      position: r.player.position as Position,
+      points: r.points,
+    })),
+    formations,
+  );
+  const chosen = new Set(team?.picks.map((p) => p.player_id));
+  const laid = pitchRows(team?.picks ?? [], team?.formation ?? formations[0]);
   const rows = Object.fromEntries(
     POSITIONS.map((pos) => [
       pos,
-      ranked
-        .filter((r) => r.player.position === pos)
-        .map((r): PitchSlot => ({
-          key: `p${r.player.id}`,
-          position: pos,
-          name: shortName(r.player.name),
-          sub: String(r.points),
-          subGold: r.points === best && best > 0,
-          badge: r.player.id === captained ? 'C' : potm.has(r.player.id) ? '★' : undefined,
-          badgeLeft: r.player.id === captained && potm.has(r.player.id) ? '★' : undefined,
-          bought: r.player.id === boughtMost,
-        })),
+      laid[pos].map((p, i): PitchSlot =>
+        p ? slot(byId.get(p.player_id)!) : { key: `${pos}${i}`, position: pos, name: null },
+      ),
     ]),
   ) as Record<Position, PitchSlot[]>;
+  const bench = ranked.filter((r) => !chosen.has(r.player.id)).map(slot);
   return (
     <CardFrame
       kicker={`Felixstowe HC Fantasy · ${gw}`}
@@ -239,7 +259,7 @@ export function SideWeekCard({
     >
       {played.length ? (
         <div className="-mx-6 mb-0 mt-1 min-h-0 flex-1">
-          <Pitch rows={rows} fit />
+          <Pitch rows={rows} bench={bench.length ? bench : undefined} fit compact />
         </div>
       ) : (
         <p className="mt-6" style={{ fontSize: 22, opacity: 0.9 }}>

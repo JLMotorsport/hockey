@@ -542,7 +542,7 @@ function PitchV2({
     <div
       className={
         fit
-          ? 'h-full w-full overflow-hidden bg-[#1b6e41]'
+          ? 'flex h-full w-full flex-col overflow-hidden bg-[#1b6e41]'
           : `mx-auto w-full overflow-hidden rounded-2xl bg-[#1b6e41] shadow-card ${wide ? '' : 'max-w-[26rem]'}`
       }
     >
@@ -650,7 +650,12 @@ function PitchField({
       ref={field}
       className={`relative w-full overflow-hidden ${fieldClass ?? (compact ? COMPACT_FIELD[hasBench ? 'withBench' : 'noBench'] : '')}`}
       style={
-        fit ? { height: '100%' } : compact || fieldClass ? undefined : { aspectRatio: '590 / 954' }
+        // Fit: the field takes what the subs strip (if any) leaves.
+        fit
+          ? { flex: '1 1 0', minHeight: 0 }
+          : compact || fieldClass
+            ? undefined
+            : { aspectRatio: '590 / 954' }
       }
     >
       <PitchMarkings stretch lines={lines} />

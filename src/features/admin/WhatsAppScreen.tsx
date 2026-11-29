@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Loading } from '@/components/ui';
 import { formatDeadline, formatShortDate, gameweekLabel } from '@/lib/format';
 import { isBye } from '@/lib/form';
+import { DEFAULT_FORMATIONS } from '@/lib/formation';
 import { isActive } from '@/lib/playerStatus';
 import {
   lockedGameweeks,
@@ -346,6 +347,9 @@ export function WhatsAppScreen() {
                 played={theirs}
                 ownership={ownership.data ?? new Map()}
                 teams={teams}
+                formations={
+                  settings.data?.formations?.length ? settings.data.formations : DEFAULT_FORMATIONS
+                }
                 potm={
                   new Set(
                     (potm.data ?? []).filter((r) => r.side_id === s.id).map((r) => r.player_id),
