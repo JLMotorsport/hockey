@@ -10,7 +10,10 @@ import { errorLines, requireSupabase } from '@/lib/supabase';
 import { Chip, ChipRow, PageHead, Pill, SideTag, panel } from './adminUi';
 import { useManagerStatus } from './status';
 
-const FILTERS: [MatchFilter, string][] = [
+type Filter = MatchFilter | 'week';
+
+const FILTERS: [Filter, string][] = [
+  ['week', 'This gameweek'],
   ['check', 'Needs checking'],
   ['withheld', 'Withheld'],
   ['locked', 'Locked'],
@@ -27,7 +30,9 @@ export function MatchesScreen() {
   const [adding, setAdding] = useState(false);
   if (status.loading || gameweeks.isLoading) return <Loading />;
 
-  const filter = (params.get('filter') as MatchFilter | null) ?? 'check';
+  // This gameweek's matches first: the one being played or just played, until
+  // the next one's deadline.
+  const filter = (params.get('filter') as Filter | null) ?? 'week';
   const side = Number(params.get('side')) || null;
   const gw = Number(params.get('gw')) || null;
   const set = (key: string, value: string | null) => {
@@ -38,21 +43,29 @@ export function MatchesScreen() {
   };
 
   const all = gameweeks.data ?? [];
+  const byDeadline = [...all].sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const now = Date.now();
+  const thisWeek =
+    byDeadline.filter((g) => new Date(g.deadline).getTime() <= now).at(-1) ?? byDeadline[0];
+  const weekNumber = thisWeek ? all.filter((g) => g.start_date <= thisWeek.start_date).length : 0;
+  const shows = (f: NonNullable<typeof fixtures.data>[number], which: Filter) =>
+    which === 'week'
+      ? f.gameweek_id === thisWeek?.id
+      : matchesFilter(f, status.evidenceFor(f.id), which);
   const sideById = new Map((sides.data ?? []).map((s) => [s.id, s]));
-  const count = (f: MatchFilter) =>
-    (fixtures.data ?? []).filter((x) => matchesFilter(x, status.evidenceFor(x.id), f)).length;
+  const count = (f: Filter) => (fixtures.data ?? []).filter((x) => shows(x, f)).length;
   // Newest first for played matches; soonest first for upcoming ones.
   const list = (fixtures.data ?? [])
     .filter(
-      (f) =>
-        matchesFilter(f, status.evidenceFor(f.id), filter) &&
-        (!side || f.side_id === side) &&
-        (!gw || f.gameweek_id === gw),
+      (f) => shows(f, filter) && (!side || f.side_id === side) && (!gw || f.gameweek_id === gw),
     )
     .sort((a, b) =>
-      filter === 'upcoming'
-        ? a.kickoff.localeCompare(b.kickoff)
-        : b.kickoff.localeCompare(a.kickoff),
+      filter === 'week'
+        ? (sideById.get(a.side_id)?.sort_order ?? 0) - (sideById.get(b.side_id)?.sort_order ?? 0) ||
+          a.kickoff.localeCompare(b.kickoff)
+        : filter === 'upcoming'
+          ? a.kickoff.localeCompare(b.kickoff)
+          : b.kickoff.localeCompare(a.kickoff),
     );
 
   return (
@@ -112,7 +125,7 @@ export function MatchesScreen() {
         <ChipRow>
           {FILTERS.map(([key, label]) => (
             <Chip key={key} on={filter === key} onClick={() => set('filter', key)}>
-              {label}
+              {key === 'week' && thisWeek ? `This week (GW${weekNumber})` : label}
               {key === 'check' || key === 'withheld' ? ` (${count(key)})` : ''}
             </Chip>
           ))}
