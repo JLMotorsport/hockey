@@ -1,5 +1,6 @@
 import { chipName } from '@/lib/chips';
 import { useQueries } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { defaultGameweek } from '@/lib/gameweek';
 import { liveGameweek, ordinal, weekSpread } from '@/lib/home';
@@ -7,7 +8,7 @@ import { useWide } from '@/lib/useWide';
 import { ArrowButton } from './ArrowButton';
 import { ErrorText, Loading } from '@/components/ui';
 import { useAuth } from '@/lib/auth/AuthProvider';
-import { formatWeekdayTime, gameweekLabel } from '@/lib/format';
+import { formatWeekdayTime, gameweekLabel, shortName } from '@/lib/format';
 import {
   keys,
   scoringGameweeks,
@@ -21,11 +22,14 @@ import {
   useChips,
   useSettings,
   useSquad,
+  useGameweekSummary,
   useTransferHits,
 } from '@/lib/queries';
 import { useTransitionClick } from '@/lib/navTransition';
 import { requireSupabase } from '@/lib/supabase';
 import { SquadPitch } from './SquadPitch';
+import { CardSheet } from '@/features/share/ShareCard';
+import { MyWeekCard } from '@/features/share/cards';
 
 export function DashboardScreen() {
   const { session, profile } = useAuth();
@@ -73,6 +77,11 @@ export function DashboardScreen() {
   );
   // Live cards (fixture until synced) only over the live weekend, as Home.
   const liveGw = liveGameweek(all);
+  // Share my week (WhatsApp board 6): the week being looked at, once it's played.
+  const [sharing, setSharing] = useState(false);
+  const summary = useGameweekSummary(
+    viewing && !viewingUpcoming && sharing ? viewing.id : undefined,
+  );
 
   if (!session) return <Navigate to="/login" replace />;
   if (gameweeks.isLoading || players.isLoading || sides.isLoading) return <Loading />;
@@ -100,8 +109,62 @@ export function DashboardScreen() {
     ? Math.max(0, Math.ceil((new Date(next.deadline).getTime() - Date.now()) / 86_400_000))
     : 0;
 
+  // My week's card: rank and movement from gameweek_summary (0051), the rest
+  // from this squad and last week's.
+  const mine = summary.data?.find((r) => r.user_id === userId);
+  const viewedIndex = locked.findIndex((g) => g.id === viewing?.id);
+  const lastWeek = new Set(
+    (viewedIndex > 0 ? (history[viewedIndex - 1]?.data ?? []) : []).map((r) => r.player_id),
+  );
+  const player = (id: number) => players.data?.find((p) => p.id === id);
+  const sideOf = (id: number) =>
+    sides.data?.find((x) => x.id === player(id)?.side_id)?.short_name ?? '';
+  const starters = viewedRows.filter((r) => r.counts);
+  const armband = viewedRows.find((r) => r.doubled) ?? viewedRows.find((r) => r.is_captain);
+  const buy =
+    viewedIndex > 0
+      ? [...starters]
+          .filter((r) => !lastWeek.has(r.player_id))
+          .sort((x, y) => y.points - x.points)[0]
+      : undefined;
+  const shareSheet = sharing && viewing && !viewingUpcoming && (
+    <CardSheet
+      title="Share your week"
+      fileName={`fhc-${(viewedLabel ?? '').toLowerCase()}-${(profile?.team_name ?? 'my-team').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`}
+      onClose={() => setSharing(false)}
+    >
+      <MyWeekCard
+        gw={viewedLabel ?? ''}
+        team={profile?.team_name ?? ''}
+        manager={profile?.display_name ?? ''}
+        points={squadTotal(viewedRows) - viewedHit}
+        rank={mine?.rank_after ?? null}
+        moved={mine && mine.total > mine.points ? mine.rank_before - mine.rank_after : 0}
+        captain={
+          armband
+            ? { name: shortName(player(armband.player_id)?.name ?? ''), points: armband.points }
+            : null
+        }
+        bestBuy={
+          buy ? { name: shortName(player(buy.player_id)?.name ?? ''), points: buy.points } : null
+        }
+        top={[...starters]
+          .sort((x, y) => y.points - x.points)
+          .slice(0, 3)
+          .map((r) => ({
+            name: player(r.player_id)?.name ?? '',
+            side: sideOf(r.player_id),
+            points: r.points,
+            captain: r.player_id === armband?.player_id,
+          }))}
+        season={me ? `${me.total} pts · ${ordinal(me.rank)} overall` : ''}
+      />
+    </CardSheet>
+  );
+
   const scoreboard = (
     <>
+      {shareSheet}
       {/* Scoreboard: the week you're looking at, big, with arrows either side. */}
       {viewing ? (
         <section className="hero !mb-2 !pb-2 !pt-1.5">
@@ -146,6 +209,27 @@ export function DashboardScreen() {
                   <span className="self-start rounded-full bg-black/25 px-2 py-px text-[0.7rem]">
                     {chipName(chipFor(viewing.id)!.chip)}
                   </span>
+                )}
+                {!viewingUpcoming && viewedRows.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSharing(true)}
+                    className="mt-0.5 flex min-h-[32px] items-center gap-1.5 self-start rounded-full bg-white px-3 text-xs font-extrabold text-[#c81e1e]"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 15V3M7 8l5-5 5 5M5 14v6h14v-6" />
+                    </svg>
+                    Share my week
+                  </button>
                 )}
               </div>
             </div>

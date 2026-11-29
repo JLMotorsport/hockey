@@ -1,0 +1,364 @@
+import { useState } from 'react';
+import { Loading } from '@/components/ui';
+import { formatDeadline, formatShortDate, gameweekLabel } from '@/lib/format';
+import { isBye } from '@/lib/form';
+import { isActive } from '@/lib/playerStatus';
+import {
+  lockedGameweeks,
+  nextOpenGameweek,
+  useFixtures,
+  useGameweekOwnership,
+  useGameweekPricing,
+  useGameweeks,
+  useGameweekScores,
+  useGameweekSides,
+  useGameweekSummary,
+  usePlayerFlags,
+  usePlayerMarket,
+  usePlayers,
+  usePriceMoves,
+  useScoredGameweeks,
+  useSides,
+  useTeamsWithoutSquad,
+} from '@/lib/queries';
+import { deadlineMessage, type TeamWeek } from '@/lib/shareCards';
+import { CardSheet } from '@/features/share/ShareCard';
+import {
+  PricesCard,
+  SidePricesCard,
+  SideWeekCard,
+  WrapCard,
+  type CardPlayer,
+} from '@/features/share/cards';
+import { PageHead, panel } from './adminUi';
+
+type Open =
+  | { kind: 'wrap' }
+  | { kind: 'prices' }
+  | { kind: 'side'; side: number }
+  | { kind: 'sidePrices'; side: number };
+
+const dayOf = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(iso));
+
+/**
+ * Managers, WhatsApp (board 1): the deadline message written for you, and
+ * every card to share in the group chats, the club's and each side's.
+ */
+export function WhatsAppScreen() {
+  const gameweeks = useGameweeks();
+  const players = usePlayers();
+  const sides = useSides();
+  const fixtures = useFixtures();
+  const flags = usePlayerFlags();
+  const unsaved = useTeamsWithoutSquad();
+  const scored = useScoredGameweeks();
+  const pricing = useGameweekPricing();
+  const market = usePlayerMarket();
+  const [open, setOpen] = useState<Open | null>(null);
+  const [side, setSide] = useState<number | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const all = [...(gameweeks.data ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const next = nextOpenGameweek(all);
+  // The cards are for the last gameweek with points in.
+  const last = lockedGameweeks(all)
+    .filter((g) => scored.data?.has(g.id))
+    .at(-1);
+  // Prices: the last gameweek they were set after.
+  const priced = all.filter((g) => pricing.data?.some((p) => p.gameweek_id === g.id)).at(-1);
+  const pricedAt = pricing.data?.find((p) => p.gameweek_id === priced?.id)?.applied_at;
+  const summary = useGameweekSummary(last?.id);
+  const ownership = useGameweekOwnership(last?.id);
+  const scores = useGameweekScores(last?.id);
+  const played = useGameweekSides(last?.id);
+  const moves = usePriceMoves(priced?.id);
+
+  if (gameweeks.isLoading || players.isLoading || sides.isLoading || fixtures.isLoading)
+    return <Loading />;
+
+  const sideList = sides.data ?? [];
+  const sideShort = new Map(sideList.map((s) => [s.id, s.short_name]));
+  const cardPlayers: CardPlayer[] = (players.data ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    side_id: p.side_id,
+    price: p.price,
+    position: p.position,
+    active: p.active,
+  }));
+  const byId = new Map(cardPlayers.map((p) => [p.id, p]));
+  const label = (g: { id: number; start_date: string; deadline: string }) =>
+    gameweekLabel(g, all).split(' ')[0]!;
+  const nextDeadline: [string, string] = next
+    ? [
+        `Transfers for ${label(next)}`,
+        `Deadline ${formatDeadline(next.deadline).replace(' at ', ', ')}`,
+      ]
+    : ['', ''];
+
+  // The deadline message, from the next gameweek's fixtures.
+  const nextGames = (fixtures.data ?? []).filter((f) => f.gameweek_id === next?.id);
+  const playing = sideList.filter((s) =>
+    nextGames.some((f) => f.side_id === s.id && !isBye(f.opponent)),
+  );
+  const flagged = [...(flags.data?.values() ?? [])].filter((f) => isActive(f));
+  const message = next
+    ? deadlineMessage({
+        gameweek: all.indexOf(next) + 1,
+        deadline: formatDeadline(next.deadline).replace(' at ', ', '),
+        playing: playing.map((s) => s.short_name),
+        resting: sideList.filter((s) => !playing.includes(s)).map((s) => s.short_name),
+        out: flagged.filter((f) => f.status === 'out').length,
+        doubtful: flagged.filter((f) => f.status === 'doubtful').length,
+        unsaved: unsaved.data?.size ?? 0,
+        url: `${window.location.origin}/squad`,
+      })
+    : null;
+
+  async function copy(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+    } catch {
+      setCopied(null);
+    }
+  }
+
+  const teams = (summary.data ?? []) as TeamWeek[];
+  const points = new Map((scores.data ?? []).map((r) => [r.player_id ?? 0, r.points ?? 0]));
+  const lastLabel = last ? label(last) : '';
+  const picked = sideList.find((s) => s.id === side);
+  const pricedDate = pricedAt ? dayOf(pricedAt) : '';
+  const invite = window.location.origin;
+
+  const row = (title: string, sub: string, onClick: () => void, disabled = false) => (
+    <div className="flex min-h-[64px] items-center gap-3 border-t border-line px-4 py-2 first:border-0">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-bold">{title}</span>
+        <span className="text-xs text-ink-soft">{sub}</span>
+      </span>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        className="min-h-tap shrink-0 rounded-full bg-[#1f7a4d] px-5 font-extrabold text-white disabled:opacity-40"
+      >
+        Share
+      </button>
+    </div>
+  );
+
+  return (
+    <>
+      <PageHead
+        title="WhatsApp"
+        sub="For the group chats: the deadline message written for you, and the cards to share."
+      />
+
+      <section className={`${panel} mb-4 flex flex-col gap-2.5 p-4`}>
+        <h2 className="m-0 font-display text-base font-extrabold uppercase">Deadline message</h2>
+        {message ? (
+          <>
+            <p className="m-0 whitespace-pre-line rounded-xl rounded-bl-sm bg-[#e6f4ec] px-3.5 py-3 text-[0.92rem] leading-relaxed text-[#14332a] dark:bg-[#134d37] dark:text-[#e9f5ee]">
+              {message.replace(/\*/g, '')}
+            </p>
+            <div className="grid grid-cols-2 gap-2 lg:max-w-md">
+              <button
+                type="button"
+                onClick={() => void copy(message, 'message')}
+                className="min-h-[48px] rounded-full bg-[#d91414] font-extrabold text-white"
+              >
+                {copied === 'message' ? 'Copied' : 'Copy message'}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-[48px] items-center justify-center rounded-full bg-[#1f7a4d] font-extrabold text-white no-underline"
+              >
+                Open WhatsApp
+              </a>
+            </div>
+          </>
+        ) : (
+          <p className="m-0 text-sm text-ink-soft">No gameweek to come yet.</p>
+        )}
+      </section>
+
+      <section className={`${panel} mb-4 overflow-hidden`}>
+        <h2 className="m-0 px-4 pt-4 font-display text-base font-extrabold uppercase">
+          Images{lastLabel && ` · ${lastLabel}`}
+        </h2>
+        {row(
+          'Gameweek wrap',
+          last
+            ? 'Winner, top three, climber, player of the week, captain fail'
+            : 'Once a gameweek has points in',
+          () => setOpen({ kind: 'wrap' }),
+          !last || !teams.length,
+        )}
+        {row(
+          'Price changes',
+          priced ? `After ${label(priced)}, set ${pricedDate}` : 'Once Monday prices are set',
+          () => setOpen({ kind: 'prices' }),
+          !priced,
+        )}
+        <div className="flex flex-col gap-2.5 border-t border-line px-4 py-3">
+          <span className="font-bold">
+            A side&apos;s cards{' '}
+            <span className="text-xs font-normal text-ink-soft">for each team&apos;s own chat</span>
+          </span>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Side">
+            {sideList.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={side === s.id}
+                onClick={() => setSide(s.id)}
+                className={`min-h-tap min-w-[3.5rem] rounded-full px-3 font-extrabold ${side === s.id ? 'bg-ink text-surface' : 'ring-1 ring-line'}`}
+              >
+                {s.short_name}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2 lg:max-w-md">
+            <button
+              type="button"
+              disabled={!picked || !last}
+              onClick={() => picked && setOpen({ kind: 'side', side: picked.id })}
+              className="min-h-[48px] rounded-full bg-[#1f7a4d] font-extrabold text-white disabled:opacity-40"
+            >
+              {picked ? `${picked.short_name}'s week` : 'Pick a side'}
+            </button>
+            <button
+              type="button"
+              disabled={!picked || !priced}
+              onClick={() => picked && setOpen({ kind: 'sidePrices', side: picked.id })}
+              className="min-h-[48px] rounded-full bg-[#1f7a4d] font-extrabold text-white disabled:opacity-40"
+            >
+              {picked ? `${picked.short_name}'s prices` : 'Pick a side'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className={`${panel} mb-4 flex flex-col gap-2.5 p-4`}>
+        <h2 className="m-0 font-display text-base font-extrabold uppercase">Invite link</h2>
+        <p className="m-0 text-sm text-ink-soft">
+          The link to the game. In WhatsApp it shows the club badge and what the game is.
+        </p>
+        <div className="grid grid-cols-2 gap-2 lg:max-w-md">
+          <button
+            type="button"
+            onClick={() => void copy(invite, 'invite')}
+            className="min-h-[48px] rounded-full ring-1 ring-line font-extrabold"
+          >
+            {copied === 'invite' ? 'Copied' : 'Copy link'}
+          </button>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(`Join Felixstowe HC Fantasy Hockey: pick 15 club players, captain one, beat your teammates. ${invite}`)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-[48px] items-center justify-center rounded-full bg-[#1f7a4d] font-extrabold text-white no-underline"
+          >
+            Send in WhatsApp
+          </a>
+        </div>
+      </section>
+
+      {open?.kind === 'wrap' && last && (
+        <CardSheet
+          title={`${lastLabel} wrapped`}
+          fileName={`fhc-${lastLabel.toLowerCase()}-wrapped.png`}
+          onClose={() => setOpen(null)}
+        >
+          <WrapCard
+            gw={lastLabel}
+            date={formatShortDate(last.start_date)}
+            teams={teams}
+            points={points}
+            players={byId}
+            sideShort={sideShort}
+          />
+        </CardSheet>
+      )}
+      {open?.kind === 'prices' && priced && (
+        <CardSheet
+          title="Price changes"
+          fileName={`fhc-prices-after-${label(priced).toLowerCase()}.png`}
+          onClose={() => setOpen(null)}
+        >
+          <PricesCard
+            gw={label(priced)}
+            date={pricedDate}
+            moves={moves.data ?? []}
+            players={byId}
+            sideShort={sideShort}
+            nextDeadline={nextDeadline}
+          />
+        </CardSheet>
+      )}
+      {open?.kind === 'side' &&
+        last &&
+        (() => {
+          const s = sideList.find((x) => x.id === open.side)!;
+          const theirs = cardPlayers
+            .filter((p) => played.data?.get(p.id)?.includes(s.id))
+            .map((p) => ({ player: p, points: points.get(p.id) ?? 0 }));
+          return (
+            <CardSheet
+              title={`${s.short_name} this week`}
+              fileName={`fhc-${s.short_name.toLowerCase()}-${lastLabel.toLowerCase()}.png`}
+              onClose={() => setOpen(null)}
+            >
+              <SideWeekCard
+                gw={lastLabel}
+                side={s}
+                fixtures={(fixtures.data ?? []).filter(
+                  (f) => f.gameweek_id === last.id && f.side_id === s.id,
+                )}
+                played={theirs}
+                ownership={ownership.data ?? new Map()}
+                teams={teams}
+              />
+            </CardSheet>
+          );
+        })()}
+      {open?.kind === 'sidePrices' &&
+        priced &&
+        (() => {
+          const s = sideList.find((x) => x.id === open.side)!;
+          const bought = cardPlayers
+            .filter((p) => p.side_id === s.id)
+            .map((p) => ({ p, n: market.data?.get(p.id)?.transfers_in ?? 0 }))
+            .sort((a, b) => b.n - a.n)[0];
+          return (
+            <CardSheet
+              title={`${s.short_name} prices`}
+              fileName={`fhc-${s.short_name.toLowerCase()}-prices-${label(priced).toLowerCase()}.png`}
+              onClose={() => setOpen(null)}
+            >
+              <SidePricesCard
+                gw={label(priced)}
+                date={pricedDate}
+                side={s}
+                players={cardPlayers}
+                moves={moves.data ?? []}
+                mostBought={
+                  bought && bought.n > 0 ? { name: bought.p.name, teams: bought.n } : null
+                }
+                nextDeadline={nextDeadline}
+              />
+            </CardSheet>
+          );
+        })()}
+    </>
+  );
+}

@@ -37,6 +37,7 @@ export function AdminLayout() {
     { to: '/managers/prices', label: "Monday's prices", short: 'Prices' },
     // Training check-ins from Pitchero (0044).
     { to: '/managers/training', label: 'Training', short: 'Training' },
+    { to: '/managers/whatsapp', label: 'WhatsApp', short: 'WhatsApp' },
     {
       to: '/managers/identify',
       label: 'Identify players',

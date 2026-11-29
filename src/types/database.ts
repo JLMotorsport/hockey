@@ -1275,6 +1275,28 @@ export type Database = {
       };
       fixtures_due_for_sync: { Args: { p_now?: string }; Returns: number[] };
       free_transfers: { Args: { p_gameweek: number; p_user: string }; Returns: number };
+      gameweek_ownership: {
+        Args: { p_gameweek: number };
+        Returns: {
+          captained: number;
+          picked: number;
+          player_id: number;
+        }[];
+      };
+      gameweek_summary: {
+        Args: { p_gameweek: number };
+        Returns: {
+          captain_id: number;
+          display_name: string;
+          points: number;
+          rank_after: number;
+          rank_before: number;
+          side_id: number;
+          team_name: string;
+          total: number;
+          user_id: string;
+        }[];
+      };
       import_fixtures: {
         Args: { p_competition: string; p_rows: Json; p_side_id: number };
         Returns: Json;

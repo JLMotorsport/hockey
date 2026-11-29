@@ -502,6 +502,55 @@ export function useGameweekPricing() {
   });
 }
 
+/** Every team's gameweek for the WhatsApp cards (0051); empty before it's run. */
+export function useGameweekSummary(gameweekId: number | undefined) {
+  return useQuery({
+    queryKey: ['gameweek-summary', gameweekId ?? 0],
+    enabled: Boolean(gameweekId),
+    queryFn: async () => {
+      const { data, error } = await requireSupabase().rpc('gameweek_summary', {
+        p_gameweek: gameweekId!,
+      });
+      if (error) return [];
+      return data ?? [];
+    },
+  });
+}
+
+/** How many teams picked and captained each player in a gameweek (0051). */
+export function useGameweekOwnership(gameweekId: number | undefined) {
+  return useQuery({
+    queryKey: ['gameweek-ownership', gameweekId ?? 0],
+    enabled: Boolean(gameweekId),
+    queryFn: async () => {
+      const { data, error } = await requireSupabase().rpc('gameweek_ownership', {
+        p_gameweek: gameweekId!,
+      });
+      const out = new Map<number, { picked: number; captained: number }>();
+      if (error) return out;
+      for (const r of data ?? [])
+        out.set(r.player_id, { picked: r.picked, captained: r.captained });
+      return out;
+    },
+  });
+}
+
+/** The weekly price changes made after a gameweek. */
+export function usePriceMoves(gameweekId: number | undefined) {
+  return useQuery({
+    queryKey: ['price-moves', gameweekId ?? 0],
+    enabled: Boolean(gameweekId),
+    queryFn: async () =>
+      unwrap(
+        await requireSupabase()
+          .from('price_changes')
+          .select('player_id, old_price, new_price')
+          .eq('gameweek_id', gameweekId!)
+          .eq('reason', 'weekly'),
+      ),
+  });
+}
+
 /** Every player's points in one gameweek. */
 export function useGameweekScores(gameweekId: number | undefined) {
   return useQuery({

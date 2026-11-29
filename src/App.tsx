@@ -12,6 +12,7 @@ import { MatchesScreen } from './features/admin/MatchesScreen';
 import { OverviewScreen } from './features/admin/OverviewScreen';
 import { PlayersScreen as ManagerPlayersScreen } from './features/admin/PlayersScreen';
 import { PricesScreen } from './features/admin/PricesScreen';
+import { WhatsAppScreen } from '@/features/admin/WhatsAppScreen';
 import { TrainingScreen } from './features/admin/TrainingScreen';
 import { SettingsScreen } from './features/admin/SettingsScreen';
 import { UsersScreen } from './features/admin/UsersScreen';
@@ -78,6 +79,7 @@ function managerRoutes(overview?: ReactNode) {
       <Route path="players" element={<ManagerPlayersScreen />} />
       <Route path="prices" element={<PricesScreen />} />
       <Route path="training" element={<TrainingScreen />} />
+      <Route path="whatsapp" element={<WhatsAppScreen />} />
       <Route path="identify" element={<IdentifyScreen />} />
       <Route path="gameweeks" element={<GameweeksScreen />} />
       <Route path="users" element={<UsersScreen />} />

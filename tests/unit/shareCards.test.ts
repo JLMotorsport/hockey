@@ -1,0 +1,143 @@
+import {
+  captainFail,
+  changeText,
+  deadlineMessage,
+  gameweekWrap,
+  money,
+  priceMovers,
+  sidePrices,
+  type TeamWeek,
+} from '@/lib/shareCards';
+
+const team = (
+  team_name: string,
+  points: number,
+  total: number,
+  rank_before: number,
+  rank_after: number,
+  captain_id: number | null = null,
+): TeamWeek => ({
+  user_id: team_name,
+  team_name,
+  display_name: team_name,
+  side_id: null,
+  points,
+  total,
+  rank_before,
+  rank_after,
+  captain_id,
+});
+
+describe('gameweek wrap', () => {
+  const teams = [
+    team('Green Card Army', 96, 500, 4, 2, 1),
+    team('Stick It In', 88, 612, 1, 1, 2),
+    team('Cade Runners', 74, 480, 20, 6, 2),
+    team('Late Joiner', 60, 60, 1, 30, 3),
+    team('Quiet', 10, 300, 10, 12, 1),
+  ];
+  it('has the top three, the climber, the leader and the average', () => {
+    const w = gameweekWrap(teams);
+    expect(w.top.map((t) => t.team_name)).toEqual([
+      'Green Card Army',
+      'Stick It In',
+      'Cade Runners',
+    ]);
+    expect(w.climber).toMatchObject({ team: { team_name: 'Cade Runners' }, places: 14 });
+    expect(w.leader?.team_name).toBe('Stick It In');
+    expect(w.leaderBy).toBe(112);
+    expect(w.average).toBe(66);
+  });
+  it('picks the captain who scored least, most captained on a tie', () => {
+    expect(
+      captainFail(
+        teams,
+        new Map([
+          [1, 2],
+          [2, 17],
+          [3, 2],
+        ]),
+      ),
+    ).toEqual({
+      player_id: 1,
+      points: 2,
+      teams: 2,
+    });
+    expect(captainFail([team('A', 1, 1, 1, 1)], new Map())).toBeNull();
+  });
+});
+
+describe('prices', () => {
+  const moves = [
+    { player_id: 1, old_price: 75, new_price: 78 },
+    { player_id: 2, old_price: 60, new_price: 63 },
+    { player_id: 3, old_price: 80, new_price: 78 },
+    { player_id: 4, old_price: 50, new_price: 50 },
+  ];
+  it('lists risers and fallers', () => {
+    const m = priceMovers(moves);
+    expect(m.risers.map((r) => r.player_id)).toEqual([1, 2]);
+    expect(m.fallers.map((r) => r.player_id)).toEqual([3]);
+  });
+  it('lists a side with movers first', () => {
+    const players = [
+      { id: 4, price: 50 },
+      { id: 5, price: 90 },
+      { id: 3, price: 78 },
+      { id: 2, price: 63 },
+    ];
+    expect(sidePrices(players, moves).map((r) => [r.player.id, r.change])).toEqual([
+      [2, 3],
+      [3, -2],
+      [5, 0],
+      [4, 0],
+    ]);
+    expect([changeText(3), changeText(-2), changeText(0), money(78)]).toEqual([
+      '▲ 0.3',
+      '▼ 0.2',
+      'same',
+      '£7.8m',
+    ]);
+  });
+});
+
+describe('deadline message', () => {
+  it('says when, who plays, and what to sort out', () => {
+    expect(
+      deadlineMessage({
+        gameweek: 13,
+        deadline: 'Sat 12 Dec, 10:30',
+        playing: ['M1', 'W1'],
+        resting: ['M2'],
+        out: 3,
+        doubtful: 1,
+        unsaved: 1,
+        url: 'https://example.test/squad',
+      }),
+    ).toBe(
+      [
+        '⏰ *GW13 deadline: Sat 12 Dec, 10:30*',
+        '',
+        'Playing this weekend: M1, W1',
+        'No game: M2 (pick them at your own risk!)',
+        '',
+        "3 players flagged out, 1 doubtful. 1 team still hasn't saved a team.",
+        '',
+        'Make your changes: https://example.test/squad',
+      ].join('\n'),
+    );
+  });
+  it('leaves out what there is nothing to say about', () => {
+    const text = deadlineMessage({
+      gameweek: 1,
+      deadline: 'Sat 5 Sep, 10:00',
+      playing: ['M1'],
+      resting: [],
+      out: 0,
+      doubtful: 0,
+      unsaved: 0,
+      url: 'u',
+    });
+    expect(text).not.toMatch(/No game|flagged|saved/);
+  });
+});

@@ -2717,6 +2717,15 @@ describe.skipIf(!configured)('fixes from the code review', () => {
       ).data!;
       expect(cached.points).toBe(total);
 
+      // The WhatsApp cards' data (0051): this team's week, and who picked whom.
+      const week = (await anon.rpc('gameweek_summary', { p_gameweek: gw })).data!;
+      expect(week.find((r) => r.user_id === fan.id)).toMatchObject({
+        points: total,
+        captain_id: m1,
+      });
+      const owned = (await anon.rpc('gameweek_ownership', { p_gameweek: gw })).data!;
+      expect(owned.find((r) => r.player_id === m1)).toMatchObject({ picked: 1, captained: 1 });
+
       // A manager marks a missed check-in by hand (0048), for the other
       // session the same day; a player can't.
       const mark = (db: Db, on: boolean) =>
