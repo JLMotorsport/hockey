@@ -8,6 +8,7 @@ import {
   nextOpenGameweek,
   useFixtures,
   useGameweekOwnership,
+  useGameweekPotm,
   useGameweekPricing,
   useGameweeks,
   useGameweekScores,
@@ -77,6 +78,14 @@ export function WhatsAppScreen() {
   const pricedAt = pricing.data?.find((p) => p.gameweek_id === priced?.id)?.applied_at;
   const summary = useGameweekSummary(last?.id);
   const ownership = useGameweekOwnership(last?.id);
+  // Most bought: the biggest rise in teams having a player since the week before.
+  const before = last
+    ? lockedGameweeks(all)
+        .filter((g) => g.start_date < last.start_date)
+        .at(-1)
+    : undefined;
+  const ownedBefore = useGameweekOwnership(before?.id);
+  const potm = useGameweekPotm(last?.id);
   const scores = useGameweekScores(last?.id);
   const settings = useSettings();
   // Training counts in a player's points, as it does in the game (0048).
@@ -338,6 +347,22 @@ export function WhatsAppScreen() {
                 played={theirs}
                 ownership={ownership.data ?? new Map()}
                 teams={teams}
+                potm={
+                  new Set(
+                    (potm.data ?? []).filter((r) => r.side_id === s.id).map((r) => r.player_id),
+                  )
+                }
+                bought={
+                  new Map(
+                    theirs.map((r) => [
+                      r.player.id,
+                      before
+                        ? (ownership.data?.get(r.player.id)?.picked ?? 0) -
+                          (ownedBefore.data?.get(r.player.id)?.picked ?? 0)
+                        : 0,
+                    ]),
+                  )
+                }
               />
             </CardSheet>
           );

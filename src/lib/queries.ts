@@ -535,6 +535,25 @@ export function useGameweekOwnership(gameweekId: number | undefined) {
   });
 }
 
+/** Players of the match in a gameweek, with the side they played for. */
+export function useGameweekPotm(gameweekId: number | undefined) {
+  return useQuery({
+    queryKey: ['gameweek-potm', gameweekId ?? 0],
+    enabled: Boolean(gameweekId),
+    queryFn: async () => {
+      const { data, error } = await requireSupabase()
+        .from('performances')
+        .select('player_id, fixture:fixtures!inner(side_id, gameweek_id)')
+        .eq('player_of_match', true)
+        .eq('fixture.gameweek_id', gameweekId!);
+      if (error) return [] as { player_id: number; side_id: number }[];
+      return (
+        (data ?? []) as unknown as { player_id: number; fixture: { side_id: number } | null }[]
+      ).map((r) => ({ player_id: r.player_id, side_id: r.fixture?.side_id ?? 0 }));
+    },
+  });
+}
+
 /** The weekly price changes made after a gameweek. */
 export function usePriceMoves(gameweekId: number | undefined) {
   return useQuery({

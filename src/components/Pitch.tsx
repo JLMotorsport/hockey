@@ -309,6 +309,10 @@ export interface PitchSlot {
   captain?: boolean;
   /** Small badge on the shirt; defaults to "C" for the captain. */
   badge?: string;
+  /** A second badge, on the shirt's other shoulder (a share card's ★ beside a C). */
+  badgeLeft?: string;
+  /** A green ▲ on the plate's top-left corner: most bought (share cards). */
+  bought?: boolean;
   /** Text for an empty slot instead of the position, e.g. "Sub 1". */
   label?: string;
   /** Small label above the shirt, e.g. a sub's position. */
@@ -364,6 +368,11 @@ export function PlayerSpot({
             {slot.badge ?? 'C'}
           </span>
         )}
+        {slot.badgeLeft && (
+          <span className="absolute -left-1.5 -top-[3px] flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#16181d] font-display text-[9px] font-bold leading-none text-white ring-[1.5px] ring-white">
+            {slot.badgeLeft}
+          </span>
+        )}
       </span>
       {slot.name ? (
         <span className={`relative ${compact ? 'mt-1' : 'mt-1.5'} flex w-full flex-1 flex-col`}>
@@ -377,6 +386,14 @@ export function PlayerSpot({
               !
             </span>
           )}
+          {slot.bought && !slot.flag && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-[0.95rem] left-0.5 z-10 rounded bg-[#1f7a4d] px-1.5 text-[0.55rem] font-black leading-[1.15rem] text-white shadow"
+            >
+              ▲
+            </span>
+          )}
           {slot.tag && (
             <span className="absolute -top-[0.95rem] right-0.5 z-10 rounded bg-[#16181d] px-1 font-display text-[0.62rem] font-bold leading-[1.15rem] text-white shadow sm:text-[0.7rem]">
               {slot.tag}
@@ -386,7 +403,7 @@ export function PlayerSpot({
             {/* Name and strip are one line each, shrinking to fit a long one,
                 so every plate is the same height. */}
             <span
-              className={`flex flex-1 items-center justify-center bg-white px-0.5 pb-0.5 text-[0.68rem] font-semibold leading-tight text-[#14181f] sm:text-xs ${slot.tag || slot.flag ? (compact ? 'pt-1.5 sm:pt-2' : 'pt-2') : 'pt-0.5'}`}
+              className={`flex flex-1 items-center justify-center bg-white px-0.5 pb-0.5 text-[0.68rem] font-semibold leading-tight text-[#14181f] sm:text-xs ${slot.tag || slot.flag || slot.bought ? (compact ? 'pt-1.5 sm:pt-2' : 'pt-2') : 'pt-0.5'}`}
             >
               <FitText max={slot.fitName ? 11 : undefined} className="[font-stretch:85%]">
                 {slot.name}

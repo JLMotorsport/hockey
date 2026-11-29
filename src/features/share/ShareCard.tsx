@@ -20,12 +20,15 @@ export function CardFrame({
   title,
   sub,
   foot,
+  footKey,
   children,
 }: {
   kicker: string;
   title: string;
   sub: string;
   foot: [string, string];
+  /** A key to the marks, under the foot line. */
+  footKey?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -51,14 +54,21 @@ export function CardFrame({
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col px-6">{children}</div>
-      <div
-        className="flex items-center justify-between gap-3 bg-[#16181d] px-6 py-3.5 font-display font-bold uppercase"
-        style={{ fontSize: 16, letterSpacing: '0.08em' }}
-      >
-        <span className="shrink-0 whitespace-nowrap" style={{ opacity: 0.75 }}>
-          {foot[0]}
-        </span>
-        <span className="min-w-0 truncate text-right">{foot[1]}</span>
+      <div className="flex flex-col gap-1 bg-[#16181d] px-6 py-3.5">
+        <div
+          className="flex items-center justify-between gap-3 font-display font-bold uppercase"
+          style={{ fontSize: 16, letterSpacing: '0.08em' }}
+        >
+          <span className="shrink-0 whitespace-nowrap" style={{ opacity: 0.75 }}>
+            {foot[0]}
+          </span>
+          <span className="min-w-0 truncate text-right">{foot[1]}</span>
+        </div>
+        {footKey && (
+          <div className="flex items-center gap-4" style={{ fontSize: 14.5, opacity: 0.85 }}>
+            {footKey}
+          </div>
+        )}
       </div>
     </div>
   );

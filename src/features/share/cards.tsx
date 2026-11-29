@@ -159,6 +159,8 @@ export function SideWeekCard({
   played,
   ownership,
   teams,
+  potm,
+  bought,
 }: {
   gw: string;
   side: { id: number; short_name: string };
@@ -167,6 +169,10 @@ export function SideWeekCard({
   played: { player: CardPlayer; points: number }[];
   ownership: Map<number, { picked: number; captained: number }>;
   teams: TeamWeek[];
+  /** This side's players of the match that week. */
+  potm: Set<number>;
+  /** How many more teams had each player than the gameweek before. */
+  bought: Map<number, number>;
 }) {
   const ranked = [...played].sort(
     (a, b) => b.points - a.points || a.player.name.localeCompare(b.player.name),
@@ -177,6 +183,15 @@ export function SideWeekCard({
   )[0];
   const pickedBy = picked ? (ownership.get(picked.player.id)?.picked ?? 0) : 0;
   const theirs = teams.filter((t) => t.side_id === side.id).sort((a, b) => b.points - a.points);
+  // Board 10's marks, only when someone earned them: C most captained, ★
+  // player of the match, ▲ most bought.
+  const most = (n: (id: number) => number) => {
+    const top = [...played].sort((a, b) => n(b.player.id) - n(a.player.id))[0];
+    return top && n(top.player.id) > 0 ? top.player.id : null;
+  };
+  const captained = most((id) => ownership.get(id)?.captained ?? 0);
+  const boughtMost = most((id) => bought.get(id) ?? 0);
+  const starHere = played.some((r) => potm.has(r.player.id));
   // England Hockey doesn't say who started or where: everyone, by fantasy position.
   const rows = Object.fromEntries(
     POSITIONS.map((pos) => [
@@ -189,6 +204,9 @@ export function SideWeekCard({
           name: shortName(r.player.name),
           sub: String(r.points),
           subGold: r.points === best && best > 0,
+          badge: r.player.id === captained ? 'C' : potm.has(r.player.id) ? '★' : undefined,
+          badgeLeft: r.player.id === captained && potm.has(r.player.id) ? '★' : undefined,
+          bought: r.player.id === boughtMost,
         })),
     ]),
   ) as Record<Position, PitchSlot[]>;
@@ -203,6 +221,16 @@ export function SideWeekCard({
           : `${side.short_name} managers: ${theirs.length}`,
         theirs[0] ? `Best: ${theirs[0].team_name} ${theirs[0].points}` : '',
       ]}
+      footKey={
+        played.length ? (
+          <>
+            {captained && <KeyMark mark="C" text="most captained" />}
+            {starHere && <KeyMark mark="★" text="player of the match" />}
+            {boughtMost && <KeyMark mark="▲" text="most bought" tag="#1f7a4d" />}
+            <KeyMark mark={String(best ?? '')} text="top" tag="#ffd400" dark />
+          </>
+        ) : undefined
+      }
     >
       {played.length ? (
         <div className="-mx-6 mb-0 mt-1 min-h-0 flex-1">
@@ -413,5 +441,34 @@ export function MyWeekCard({
         ))}
       </div>
     </CardFrame>
+  );
+}
+
+/** One entry in a card's key: a mark and what it means. */
+function KeyMark({
+  mark,
+  text,
+  tag,
+  dark,
+}: {
+  mark: string;
+  text: string;
+  /** A coloured tag instead of the white circle. */
+  tag?: string;
+  dark?: boolean;
+}) {
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      <b
+        className={`flex items-center justify-center font-display ${tag ? 'rounded px-1.5' : 'h-[17px] w-[17px] rounded-full bg-white text-[#16181d]'}`}
+        style={{
+          fontSize: 11,
+          ...(tag ? { background: tag, color: dark ? '#14181f' : '#fff', lineHeight: '17px' } : {}),
+        }}
+      >
+        {mark}
+      </b>
+      {text}
+    </span>
   );
 }
