@@ -29,6 +29,8 @@ import {
 import { useTransitionClick } from '@/lib/navTransition';
 import { requireSupabase } from '@/lib/supabase';
 import { SquadPitch } from './SquadPitch';
+import { formatPrice } from '@/lib/squad';
+import { useTeamValue } from '@/lib/teamValue';
 import { CardSheet } from '@/features/share/ShareCard';
 import { MyWeekCard } from '@/features/share/cards';
 
@@ -80,6 +82,7 @@ export function DashboardScreen() {
   const liveGw = liveGameweek(all);
   // Share my week (WhatsApp board 6): the week being looked at, once it's played.
   const [sharing, setSharing] = useState(false);
+  const teamValue = useTeamValue(userId);
   const summary = useGameweekSummary(
     viewing && !viewingUpcoming && sharing ? viewing.id : undefined,
   );
@@ -168,6 +171,15 @@ export function DashboardScreen() {
             captain: r.player_id === armband?.player_id,
           }))}
         season={me ? `${me.total} pts · ${ordinal(me.rank)} overall` : ''}
+        value={
+          teamValue
+            ? `Value £${formatPrice(teamValue.value)}m${
+                teamValue.value === teamValue.budget
+                  ? ''
+                  : ` ${teamValue.value > teamValue.budget ? '▲' : '▼'} £${formatPrice(Math.abs(teamValue.value - teamValue.budget))}m`
+              }`
+            : undefined
+        }
       />
     </CardSheet>
   );

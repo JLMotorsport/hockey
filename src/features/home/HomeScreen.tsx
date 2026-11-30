@@ -28,6 +28,8 @@ import { useDifficulty } from '@/lib/useDifficulty';
 import { difficulty, placeLine } from '@/lib/fdr';
 import { opponentName } from '@/lib/form';
 import { formatDeadline, formatWeekdayTime } from '@/lib/format';
+import { formatPrice } from '@/lib/squad';
+import { useTeamValue, type TeamValue } from '@/lib/teamValue';
 
 /** The minute, so the countdown keeps up. */
 function useNow(ms = 60_000) {
@@ -56,6 +58,7 @@ export function HomeScreen() {
   const next = nextOpenGameweek(all);
   const live = liveGameweek(all, now);
   const userId = session?.user.id;
+  const teamValue = useTeamValue(userId);
   const liveSquad = useSquad(userId, live?.id);
   const liveHit = useQuery(transferSummaryQuery(userId, live?.id)).data?.hit ?? 0;
   const nextSquad = useSquad(userId, next?.id);
@@ -176,6 +179,7 @@ export function HomeScreen() {
             <p className="mb-3 mt-0 text-center text-xs text-white/80">
               {countdown(next.deadline, now)}
             </p>
+            {teamValue && <ValueBoxes value={teamValue} />}
             <div className="flex flex-col gap-2 lg:grid lg:grid-cols-3">
               <CardButton to={hasSquad ? '/squad' : '/transfers'} icon={<PitchIcon />}>
                 {hasSquad ? 'Pick Team' : 'Pick your squad'}
@@ -317,6 +321,38 @@ export function HomeScreen() {
       {liveNext}
       {links}
       {leaguesCard}
+    </div>
+  );
+}
+
+/** Team value against the starting budget, and the bank (board 3). */
+function ValueBoxes({ value: v }: { value: TeamValue }) {
+  const change = v.value - v.budget;
+  const box = 'flex min-w-0 flex-col rounded-xl bg-black/20 px-3 py-2';
+  const head = 'font-display text-[0.7rem] font-extrabold uppercase tracking-wider text-white/80';
+  return (
+    <div className="mb-2.5 grid grid-cols-[1.3fr_1fr] gap-1.5">
+      <div className={box}>
+        <span className={head}>Team value</span>
+        <span className="flex items-baseline gap-2">
+          <span className="display-num text-[1.6rem] leading-tight">£{formatPrice(v.value)}m</span>
+          {change !== 0 && (
+            <span
+              className={`text-[0.8rem] font-extrabold ${change > 0 ? 'text-[#9df0c1]' : 'text-[#ffd0d0]'}`}
+            >
+              {change > 0 ? '▲' : '▼'} £{formatPrice(Math.abs(change))}m
+            </span>
+          )}
+        </span>
+        <span className="text-[0.72rem] text-white/85">
+          since you started with £{formatPrice(v.budget)}m
+        </span>
+      </div>
+      <div className={box}>
+        <span className={head}>In the bank</span>
+        <span className="display-num text-[1.6rem] leading-tight">£{formatPrice(v.bank)}m</span>
+        <span className="text-[0.72rem] text-white/85">to spend on transfers</span>
+      </div>
     </div>
   );
 }

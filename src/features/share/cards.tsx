@@ -406,6 +406,7 @@ export function MyWeekCard({
   bestBuy,
   top,
   season,
+  value,
 }: {
   gw: string;
   team: string;
@@ -418,13 +419,15 @@ export function MyWeekCard({
   bestBuy: { name: string; points: number } | null;
   top: { name: string; side: string; points: number; captain: boolean }[];
   season: string;
+  /** "Value £101.4m ▲ £1.4m" (board 4). */
+  value?: string;
 }) {
   return (
     <CardFrame
       kicker={`Felixstowe HC Fantasy · ${gw}`}
       title={team}
       sub={`Managed by ${manager}`}
-      foot={['Season', season]}
+      foot={value ? [season, value] : ['Season', season]}
     >
       <div className="mt-1 flex items-center justify-between rounded-[20px] bg-black/20 px-5 py-3.5">
         <span className="flex flex-col leading-none">
