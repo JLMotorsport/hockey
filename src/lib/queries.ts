@@ -749,24 +749,36 @@ export function useGameweekSides(gameweekId: number | undefined) {
   });
 }
 
-/** Everyone who has played at least one game for a side this season, and how many. */
+/** Every game played for a side this season: who, their stats, and the result. */
 export function usePlayedForSide(sideId: number | undefined) {
   return useQuery({
     queryKey: ['played-for-side', sideId ?? 0],
     enabled: Boolean(sideId),
-    queryFn: async () => {
-      const rows = await fetchAll((from, to) =>
+    queryFn: async () =>
+      (await fetchAll((from, to) =>
         requireSupabase()
           .from('performances')
-          .select('id, player_id, fixture:fixtures!inner(side_id)')
+          .select(
+            'id, player_id, goals, green_cards, yellow_cards, red_cards, player_of_match, fixture:fixtures!inner(side_id, gameweek_id, goals_for, goals_against, is_home, walkover)',
+          )
           .eq('fixture.side_id', sideId!)
           .order('id')
           .range(from, to),
-      );
-      const games = new Map<number, number>();
-      for (const r of rows) games.set(r.player_id, (games.get(r.player_id) ?? 0) + 1);
-      return games;
-    },
+      )) as unknown as {
+        player_id: number;
+        goals: number;
+        green_cards: number;
+        yellow_cards: number;
+        red_cards: number;
+        player_of_match: boolean;
+        fixture: {
+          gameweek_id: number;
+          goals_for: number | null;
+          goals_against: number | null;
+          is_home: boolean;
+          walkover: string | null;
+        };
+      }[],
   });
 }
 

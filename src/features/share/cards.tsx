@@ -526,7 +526,7 @@ function KeyMark({
   );
 }
 
-/** A side's season card: every player in the squad, best first. */
+/** A side's season card: everyone who has played for it, most points for it first. */
 export function SideSeasonCard({
   gw,
   side,
@@ -538,17 +538,22 @@ export function SideSeasonCard({
   rows: {
     name: string;
     position: string;
+    /** Games played for this side. */
     games: number;
+    /** Match points earned playing for this side. */
+    team: number;
     week: number | null;
     /** Their highest score in one gameweek this season. */
     best: number;
     season: number;
   }[];
 }) {
-  const ranked = [...rows].sort((a, b) => b.season - a.season || a.name.localeCompare(b.name));
+  const ranked = [...rows].sort(
+    (a, b) => b.team - a.team || b.season - a.season || a.name.localeCompare(b.name),
+  );
   // 17 fit; with more, 16 and a line saying how many more.
   const shown = ranked.slice(0, ranked.length > 17 ? 16 : 17);
-  const total = rows.reduce((n, r) => n + r.season, 0);
+  const total = rows.reduce((n, r) => n + r.team, 0);
   const top = ranked[0];
   // The side's best single gameweek, highlighted in the Best column.
   const bestWeek = Math.max(0, ...rows.map((r) => r.best));
@@ -558,7 +563,10 @@ export function SideSeasonCard({
       kicker={`Felixstowe HC Fantasy · after ${gw}`}
       title={`${side.short_name} season so far`}
       sub={`Everyone who has played for ${side.short_name} · best week ${bestWeek} pts`}
-      foot={[`Squad total: ${total} pts`, top ? `Top: ${shortName(top.name)} ${top.season}` : '']}
+      foot={[
+        `For ${side.short_name}: ${total} pts`,
+        top ? `Top: ${shortName(top.name)} ${top.team}` : '',
+      ]}
     >
       <div
         className="flex items-end gap-2 pb-1 font-display font-extrabold uppercase"
@@ -572,14 +580,17 @@ export function SideSeasonCard({
         <span className={cell} style={{ width: 28 }}>
           P
         </span>
-        <span className={cell} style={{ width: 56 }}>
+        <span className={cell} style={{ width: 50 }}>
           This week
         </span>
         <span className={cell} style={{ width: 40 }}>
           Best
         </span>
-        <span className="shrink-0 text-right" style={{ width: 56 }}>
-          Season
+        <span className={cell} style={{ width: 48 }}>
+          For {side.short_name}
+        </span>
+        <span className="shrink-0 text-right" style={{ width: 48 }}>
+          Total
         </span>
       </div>
       {shown.map((r, i) => (
@@ -608,7 +619,7 @@ export function SideSeasonCard({
           </span>
           <span
             className={`${cell} font-display font-extrabold`}
-            style={{ width: 56, fontSize: 18, opacity: r.week === null ? 0.55 : 1 }}
+            style={{ width: 50, fontSize: 18, opacity: r.week === null ? 0.55 : 1 }}
           >
             {r.week === null ? '-' : r.week}
           </span>
@@ -624,8 +635,14 @@ export function SideSeasonCard({
             {r.best || '-'}
           </span>
           <span
+            className={`${cell} font-display font-extrabold`}
+            style={{ width: 48, fontSize: 21, color: i === 0 ? '#ffd400' : undefined }}
+          >
+            {r.team}
+          </span>
+          <span
             className="shrink-0 text-right font-display font-extrabold"
-            style={{ width: 56, fontSize: 21, color: i === 0 ? '#ffd400' : undefined }}
+            style={{ width: 48, fontSize: 16, opacity: 0.85 }}
           >
             {r.season}
           </span>
