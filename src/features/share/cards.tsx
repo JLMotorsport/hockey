@@ -178,7 +178,7 @@ export function SideWeekCard({
   side: { id: number; short_name: string };
   fixtures: SideFixture[];
   /** The players who played for the side that week, with their points (training in). */
-  played: { player: CardPlayer; points: number }[];
+  played: { player: CardPlayer; points: number; season?: number }[];
   ownership: Map<number, { picked: number; captained: number }>;
   teams: TeamWeek[];
   /** This side's players of the match that week. */
@@ -208,11 +208,20 @@ export function SideWeekCard({
   const captained = most((id) => ownership.get(id)?.captained ?? 0);
   const boughtMost = most((id) => bought.get(id) ?? 0);
   const starHere = played.some((r) => potm.has(r.player.id));
-  const slot = (r: { player: CardPlayer; points: number }): PitchSlot => ({
+  const slot = (r: { player: CardPlayer; points: number; season?: number }): PitchSlot => ({
     key: `p${r.player.id}`,
     position: r.player.position as Position,
     name: shortName(r.player.name),
-    sub: String(r.points),
+    // This gameweek's points, the season total under it.
+    sub:
+      r.season === undefined ? (
+        String(r.points)
+      ) : (
+        <>
+          <span className="block">{r.points}</span>
+          <span className="block text-[0.85em] font-semibold opacity-85">{r.season}</span>
+        </>
+      ),
     subGold: r.points === best && best > 0,
     badge: r.player.id === captained ? 'C' : potm.has(r.player.id) ? '★' : undefined,
     badgeLeft: r.player.id === captained && potm.has(r.player.id) ? '★' : undefined,
@@ -255,7 +264,7 @@ export function SideWeekCard({
     <CardFrame
       kicker={`Felixstowe HC Fantasy · ${gw}`}
       title={`${side.short_name} this week`}
-      sub={resultLine(fixtures)}
+      sub={`${resultLine(fixtures)}${played.some((r) => r.season !== undefined) ? ' · week pts, season below' : ''}`}
       foot={[
         picked && pickedBy
           ? `Most picked: ${shortName(picked.player.name)}`

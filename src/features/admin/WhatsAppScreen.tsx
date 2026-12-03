@@ -22,6 +22,7 @@ import {
   usePlayers,
   usePriceMoves,
   useScoredGameweeks,
+  useSeasonPoints,
   useSides,
   useTeamsWithoutSquad,
 } from '@/lib/queries';
@@ -99,6 +100,8 @@ export function WhatsAppScreen() {
     : undefined;
   const ownedBefore = useGameweekOwnership(before?.id);
   const potm = useGameweekPotm(last?.id);
+  // Each player's season total (match points plus training), under the week's.
+  const seasonPoints = useSeasonPoints();
   const scores = useGameweekScores(last?.id);
   const settings = useSettings();
   // Training counts in a player's points, as it does in the game (0048).
@@ -343,7 +346,11 @@ export function WhatsAppScreen() {
           const s = sideList.find((x) => x.id === open.side)!;
           const theirs = cardPlayers
             .filter((p) => played.data?.get(p.id)?.includes(s.id))
-            .map((p) => ({ player: p, points: points.get(p.id) ?? 0 }));
+            .map((p) => ({
+              player: p,
+              points: points.get(p.id) ?? 0,
+              season: seasonPoints.data?.get(p.id) ?? 0,
+            }));
           const formations = settings.data?.formations?.length
             ? settings.data.formations
             : DEFAULT_FORMATIONS;
