@@ -6,11 +6,12 @@ export const SOCIAL = { width: 540, height: 675 };
 
 /** The social card as a PNG. */
 export async function renderCard(node: HTMLElement): Promise<Blob> {
+  // A card can be taller than 4:5 (a long squad list); its own size wins.
   const url = await toPng(node, {
     pixelRatio: 2,
     cacheBust: true,
-    width: SOCIAL.width,
-    height: SOCIAL.height,
+    width: node.offsetWidth || SOCIAL.width,
+    height: node.offsetHeight || SOCIAL.height,
   });
   return (await fetch(url)).blob();
 }

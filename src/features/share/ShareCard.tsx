@@ -22,8 +22,11 @@ export function CardFrame({
   sub,
   foot,
   footKey,
+  height = SOCIAL.height,
   children,
 }: {
+  /** Taller than 4:5 for a long list (up to 9:16, a phone screen). */
+  height?: number;
   kicker: string;
   title: string;
   sub: string;
@@ -35,7 +38,7 @@ export function CardFrame({
   return (
     <div
       className="no-shadow flex flex-col overflow-hidden bg-[#d91414] font-sans text-white"
-      style={SOCIAL}
+      style={{ width: SOCIAL.width, height }}
     >
       <div className="flex items-center gap-4 px-6 pb-3 pt-6">
         <img src="/crest.png" alt="" className="h-[72px] w-[72px] brightness-0 invert" />
@@ -161,7 +164,10 @@ export function CardSheet({
   children,
   extra,
   renderKey = '',
+  height = SOCIAL.height,
 }: {
+  /** The card's height, when it's taller than 4:5. */
+  height?: number;
   title: string;
   fileName: string;
   onClose: () => void;
@@ -236,7 +242,7 @@ export function CardSheet({
         <div className="flex flex-col items-center gap-3">
           <div
             className="overflow-hidden rounded-xl shadow-lg"
-            style={{ width: SOCIAL.width * scale, height: SOCIAL.height * scale }}
+            style={{ width: SOCIAL.width * scale, height: height * scale }}
           >
             <div ref={card} style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
               {children}

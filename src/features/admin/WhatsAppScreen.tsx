@@ -30,6 +30,7 @@ import {
 } from '@/lib/queries';
 import {
   deadlineMessage,
+  seasonCardHeight,
   sideLineup,
   swapOn,
   type SidePlayer,
@@ -524,6 +525,7 @@ export function WhatsAppScreen() {
               title={`${s.short_name} season so far`}
               fileName={`fhc-${s.short_name.toLowerCase()}-season-${lastLabel.toLowerCase()}.png`}
               onClose={() => setOpen(null)}
+              height={seasonCardHeight(squad.length)}
             >
               <SideSeasonCard
                 gw={lastLabel}

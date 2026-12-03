@@ -12,6 +12,8 @@ import {
   priceMovers,
   sidePrices,
   resultLine,
+  SEASON_ROWS_MAX,
+  seasonCardHeight,
   sideLineup,
   type PriceMove,
   type SideFixture,
@@ -551,8 +553,12 @@ export function SideSeasonCard({
   const ranked = [...rows].sort(
     (a, b) => b.team - a.team || b.season - a.season || a.name.localeCompare(b.name),
   );
-  // 17 fit; with more, 16 and a line saying how many more.
-  const shown = ranked.slice(0, ranked.length > 17 ? 16 : 17);
+  // 17 fit the 4:5 card; more make it taller, a row each, up to 9:16 (a
+  // phone screen, about 27). Beyond that, a line saying how many more.
+  const shown = ranked.slice(
+    0,
+    ranked.length > SEASON_ROWS_MAX ? SEASON_ROWS_MAX - 1 : ranked.length,
+  );
   const total = rows.reduce((n, r) => n + r.team, 0);
   const top = ranked[0];
   // The side's best single gameweek, highlighted in the Best column.
@@ -560,6 +566,7 @@ export function SideSeasonCard({
   const cell = 'shrink-0 text-center';
   return (
     <CardFrame
+      height={seasonCardHeight(ranked.length)}
       kicker={`Felixstowe HC Fantasy · after ${gw}`}
       title={`${side.short_name} season so far`}
       sub={`Everyone who has played for ${side.short_name} · best week ${bestWeek} pts`}

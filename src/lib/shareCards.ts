@@ -245,3 +245,12 @@ export function swapOn(
   const chosen = players.filter((p) => next.includes(p.id));
   return isLineup(chosen, formations, players.length) ? next : null;
 }
+
+const SEASON_ROW = 29.5;
+export const SEASON_ROWS_MAX = 27;
+/** A side's season card's height for this many players: 4:5 up to 17, then a row each, at most 9:16. */
+export function seasonCardHeight(players: number): number {
+  return Math.round(
+    Math.min(960, 675 + Math.max(0, Math.min(players, SEASON_ROWS_MAX) - 17) * SEASON_ROW),
+  );
+}
