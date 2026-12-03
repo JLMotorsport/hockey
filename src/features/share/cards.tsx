@@ -584,8 +584,9 @@ export function SideSeasonCard({
         <span className={cell} style={{ width: 38 }}>
           Pos
         </span>
-        <span className={cell} style={{ width: 28 }}>
-          P
+        {/* Games played for this side (not the whole season). */}
+        <span className={cell} style={{ width: 44 }}>
+          {side.short_name} games
         </span>
         <span className={cell} style={{ width: 50 }}>
           This week
@@ -594,7 +595,7 @@ export function SideSeasonCard({
           Best
         </span>
         <span className={cell} style={{ width: 48 }}>
-          For {side.short_name}
+          {side.short_name} pts
         </span>
         <span className="shrink-0 text-right" style={{ width: 48 }}>
           Total
@@ -621,7 +622,7 @@ export function SideSeasonCard({
           >
             {r.position}
           </span>
-          <span className={cell} style={{ width: 28, fontSize: 14, opacity: 0.85 }}>
+          <span className={cell} style={{ width: 44, fontSize: 14, opacity: 0.85 }}>
             {r.games}
           </span>
           <span
