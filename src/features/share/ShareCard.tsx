@@ -165,6 +165,7 @@ export function CardSheet({
   extra,
   renderKey = '',
   height = SOCIAL.height,
+  more = [],
 }: {
   /** The card's height, when it's taller than 4:5. */
   height?: number;
@@ -176,50 +177,68 @@ export function CardSheet({
   extra?: ReactNode;
   /** Changes when the card's content does, so the picture is made again. */
   renderKey?: string;
+  /** More cards shared along with this one (the wrap's season cards), made off screen. */
+  more?: { fileName: string; card: ReactNode }[];
 }) {
   const card = useRef<HTMLDivElement>(null);
-  const [blob, setBlob] = useState<Blob | null>(null);
+  const others = useRef<HTMLDivElement>(null);
+  const [blobs, setBlobs] = useState<Blob[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [fallback, setFallback] = useState<string | null>(null);
+  const [fallback, setFallback] = useState<string[] | null>(null);
   const shareable = canShareFiles();
+  const names = [fileName, ...more.map((m) => m.fileName)];
+
+  /** Every card's node: this one, then the others in order. */
+  const nodes = () =>
+    [
+      card.current?.firstElementChild,
+      ...Array.from(others.current?.children ?? []).map((c) => c.firstElementChild),
+    ].filter(Boolean) as HTMLElement[];
 
   useEffect(() => {
     let cancelled = false;
-    setBlob(null);
+    setBlobs(null);
     const t = setTimeout(() => {
-      const node = card.current?.firstElementChild as HTMLElement | null;
-      if (!node) return;
-      renderCard(node)
-        .then((b) => !cancelled && setBlob(b))
-        .catch(() => undefined);
+      // One at a time: drawing them all at once can stall a phone.
+      void (async () => {
+        const out: Blob[] = [];
+        for (const node of nodes()) out.push(await renderCard(node));
+        if (!cancelled) setBlobs(out);
+      })().catch(() => undefined);
     }, 600);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [renderKey]);
+  }, [renderKey, more.length]);
 
   async function share() {
-    const node = card.current?.firstElementChild as HTMLElement | null;
-    if (!node) return;
+    const list = nodes();
+    if (!list.length) return;
     setBusy(true);
     setError(null);
     try {
-      const file = new File([blob ?? (await renderCard(node))], fileName, { type: 'image/png' });
+      const made = blobs?.length === list.length ? blobs : await Promise.all(list.map(renderCard));
+      const files = made.map(
+        (b, i) => new File([b], names[i] ?? `card-${i}.png`, { type: 'image/png' }),
+      );
       if (shareable) {
         try {
-          await navigator.share({ files: [file], title });
+          await navigator.share({ files, title });
         } catch (e) {
-          // Closing the sheet is fine; anything else, the picture to save by hand.
-          if ((e as Error).name !== 'AbortError') setFallback(URL.createObjectURL(file));
+          // Closing the sheet is fine; anything else, the pictures to save by hand.
+          if ((e as Error).name !== 'AbortError')
+            setFallback(files.map((f) => URL.createObjectURL(f)));
         }
       } else {
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(file);
-        link.download = fileName;
-        link.click();
-        URL.revokeObjectURL(link.href);
+        for (const f of files) {
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(f);
+          link.download = f.name;
+          link.click();
+          URL.revokeObjectURL(link.href);
+        }
       }
     } catch {
       setError('Could not make the image. Try again.');
@@ -229,14 +248,19 @@ export function CardSheet({
   }
 
   const scale = 0.56;
+  const count = 1 + more.length;
   return (
-    <Sheet title={fallback ? 'Save the picture' : title} onClose={onClose}>
+    <Sheet title={fallback ? 'Save the pictures' : title} onClose={onClose}>
       {fallback ? (
         <>
           <p className="mb-3 text-sm">
-            Press and hold the picture, then tap Save to Photos (or Save image).
+            Press and hold each picture, then tap Save to Photos (or Save image).
           </p>
-          <img src={fallback} alt={title} className="w-full rounded-xl" />
+          <div className="flex flex-col gap-3">
+            {fallback.map((url, i) => (
+              <img key={url} src={url} alt={`${title} ${i + 1}`} className="w-full rounded-xl" />
+            ))}
+          </div>
         </>
       ) : (
         <div className="flex flex-col items-center gap-3">
@@ -248,6 +272,23 @@ export function CardSheet({
               {children}
             </div>
           </div>
+          {/* The other cards, drawn off screen for the pictures. */}
+          {more.length > 0 && (
+            <div
+              aria-hidden="true"
+              ref={others}
+              className="pointer-events-none fixed left-[-10000px] top-0"
+            >
+              {more.map((m) => (
+                <div key={m.fileName}>{m.card}</div>
+              ))}
+            </div>
+          )}
+          {more.length > 0 && (
+            <p className="m-0 text-center text-sm text-ink-soft">
+              Shares {count} pictures together: this one, then {more.length} more.
+            </p>
+          )}
           {extra}
           {error && (
             <p className="m-0 text-sm font-semibold text-[#b3261e] dark:text-[#ff8a97]">{error}</p>
@@ -258,7 +299,17 @@ export function CardSheet({
             disabled={busy}
             onClick={() => void share()}
           >
-            {busy ? 'Making image' : shareable ? 'Share image' : 'Download image'}
+            {busy
+              ? count > 1
+                ? 'Making pictures'
+                : 'Making image'
+              : shareable
+                ? count > 1
+                  ? `Share ${count} pictures`
+                  : 'Share image'
+                : count > 1
+                  ? `Download ${count} pictures`
+                  : 'Download image'}
           </button>
           <p className="m-0 text-center text-xs text-ink-soft">
             {shareable

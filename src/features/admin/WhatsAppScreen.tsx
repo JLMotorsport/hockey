@@ -24,7 +24,7 @@ import {
   useScoredGameweeks,
   useSeasonPoints,
   useAllGameweekPoints,
-  usePlayedForSide,
+  useSideGames,
   useSides,
   useTeamsWithoutSquad,
 } from '@/lib/queries';
@@ -107,7 +107,8 @@ export function WhatsAppScreen() {
   const potm = useGameweekPotm(last?.id);
   // Each player's season total (match points plus training), under the week's.
   const seasonPoints = useSeasonPoints();
-  const playedFor = usePlayedForSide(open?.kind === 'sideSeason' ? open.side : undefined);
+  // Every side's games, for the season cards (one side's, or all with the wrap).
+  const sideGames = useSideGames(open?.kind === 'sideSeason' || open?.kind === 'wrap');
   // Each player's highest gameweek score this season (training in).
   const allWeeks = useAllGameweekPoints();
   const bestWeekOf = new Map<number, number>();
@@ -181,6 +182,54 @@ export function WhatsAppScreen() {
   const picked = sideList.find((s) => s.id === side);
   const pricedDate = pricedAt ? dayOf(pricedAt) : '';
   const invite = window.location.origin;
+
+  /**
+   * A side's season card: everyone who has played for it this season,
+   * whichever side they're with now, with their games and match points for it.
+   */
+  const seasonCard = (s: { id: number; short_name: string }) => {
+    const forSide = new Map<number, { games: number; points: number }>();
+    for (const r of sideGames.data ?? []) {
+      if (r.fixture.side_id !== s.id) continue;
+      const position = byId.get(r.player_id)?.position as Position | undefined;
+      if (!position) continue;
+      const pts = scorePoints({
+        position,
+        goals: r.goals,
+        green_cards: r.green_cards,
+        yellow_cards: r.yellow_cards,
+        red_cards: r.red_cards,
+        player_of_match: r.player_of_match,
+        goals_for: r.fixture.goals_for,
+        goals_against: r.fixture.goals_against,
+        is_home: r.fixture.is_home,
+        walkover: Boolean(r.fixture.walkover),
+      });
+      const cur = forSide.get(r.player_id) ?? { games: 0, points: 0 };
+      forSide.set(r.player_id, { games: cur.games + 1, points: cur.points + pts });
+    }
+    const squad = cardPlayers.filter((p) => forSide.has(p.id));
+    return {
+      fileName: `fhc-${s.short_name.toLowerCase()}-season-${lastLabel.toLowerCase()}.png`,
+      height: seasonCardHeight(squad.length),
+      card: (
+        <SideSeasonCard
+          gw={lastLabel}
+          side={s}
+          rows={squad.map((p) => ({
+            name: p.name,
+            position: p.position,
+            games: forSide.get(p.id)?.games ?? 0,
+            team: forSide.get(p.id)?.points ?? 0,
+            // This week's points (training in); a dash with no game and no training.
+            week: points.has(p.id) ? (points.get(p.id) ?? 0) : null,
+            best: bestWeekOf.get(p.id) ?? 0,
+            season: seasonPoints.data?.get(p.id) ?? 0,
+          }))}
+        />
+      ),
+    };
+  };
 
   const row = (title: string, sub: string, onClick: () => void, disabled = false) => (
     <div className="flex min-h-[64px] items-center gap-3 border-t border-line px-4 py-2 first:border-0">
@@ -331,6 +380,15 @@ export function WhatsAppScreen() {
           title={`${lastLabel} wrapped`}
           fileName={`fhc-${lastLabel.toLowerCase()}-wrapped.png`}
           onClose={() => setOpen(null)}
+          // Every side's season card goes with the wrap, one share (sides
+          // with nobody played yet left out).
+          more={sideList
+            .filter((sd) => sideGames.data?.some((r) => r.fixture.side_id === sd.id))
+            .map((sd) => {
+              const c = seasonCard(sd);
+              return { fileName: c.fileName, card: c.card };
+            })}
+          renderKey={`${sideGames.dataUpdatedAt}`}
         >
           <WrapCard
             gw={lastLabel}
@@ -498,49 +556,15 @@ export function WhatsAppScreen() {
         last &&
         (() => {
           const s = sideList.find((x) => x.id === open.side)!;
-          // Everyone who has played for this side this season, whichever side
-          // they're with now: their games and match points for it.
-          const forSide = new Map<number, { games: number; points: number }>();
-          for (const r of playedFor.data ?? []) {
-            const position = byId.get(r.player_id)?.position as Position | undefined;
-            if (!position) continue;
-            const pts = scorePoints({
-              position,
-              goals: r.goals,
-              green_cards: r.green_cards,
-              yellow_cards: r.yellow_cards,
-              red_cards: r.red_cards,
-              player_of_match: r.player_of_match,
-              goals_for: r.fixture.goals_for,
-              goals_against: r.fixture.goals_against,
-              is_home: r.fixture.is_home,
-              walkover: Boolean(r.fixture.walkover),
-            });
-            const cur = forSide.get(r.player_id) ?? { games: 0, points: 0 };
-            forSide.set(r.player_id, { games: cur.games + 1, points: cur.points + pts });
-          }
-          const squad = cardPlayers.filter((p) => forSide.has(p.id));
+          const c = seasonCard(s);
           return (
             <CardSheet
               title={`${s.short_name} season so far`}
-              fileName={`fhc-${s.short_name.toLowerCase()}-season-${lastLabel.toLowerCase()}.png`}
+              fileName={c.fileName}
               onClose={() => setOpen(null)}
-              height={seasonCardHeight(squad.length)}
+              height={c.height}
             >
-              <SideSeasonCard
-                gw={lastLabel}
-                side={s}
-                rows={squad.map((p) => ({
-                  name: p.name,
-                  position: p.position,
-                  games: forSide.get(p.id)?.games ?? 0,
-                  team: forSide.get(p.id)?.points ?? 0,
-                  // This week's points (training in); a dash with no game and no training.
-                  week: points.has(p.id) ? (points.get(p.id) ?? 0) : null,
-                  best: bestWeekOf.get(p.id) ?? 0,
-                  season: seasonPoints.data?.get(p.id) ?? 0,
-                }))}
-              />
+              {c.card}
             </CardSheet>
           );
         })()}

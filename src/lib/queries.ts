@@ -749,11 +749,11 @@ export function useGameweekSides(gameweekId: number | undefined) {
   });
 }
 
-/** Every game played for a side this season: who, their stats, and the result. */
-export function usePlayedForSide(sideId: number | undefined) {
+/** Every game played for every side this season: who, their stats, the side and result. */
+export function useSideGames(enabled: boolean) {
   return useQuery({
-    queryKey: ['played-for-side', sideId ?? 0],
-    enabled: Boolean(sideId),
+    queryKey: ['side-games'],
+    enabled,
     queryFn: async () =>
       (await fetchAll((from, to) =>
         requireSupabase()
@@ -761,7 +761,6 @@ export function usePlayedForSide(sideId: number | undefined) {
           .select(
             'id, player_id, goals, green_cards, yellow_cards, red_cards, player_of_match, fixture:fixtures!inner(side_id, gameweek_id, goals_for, goals_against, is_home, walkover)',
           )
-          .eq('fixture.side_id', sideId!)
           .order('id')
           .range(from, to),
       )) as unknown as {
@@ -772,6 +771,7 @@ export function usePlayedForSide(sideId: number | undefined) {
         red_cards: number;
         player_of_match: boolean;
         fixture: {
+          side_id: number;
           gameweek_id: number;
           goals_for: number | null;
           goals_against: number | null;
