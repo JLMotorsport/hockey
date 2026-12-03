@@ -545,8 +545,6 @@ export function SideSeasonCard({
     /** Match points earned playing for this side. */
     team: number;
     week: number | null;
-    /** Their highest score in one gameweek this season. */
-    best: number;
     season: number;
   }[];
 }) {
@@ -561,15 +559,13 @@ export function SideSeasonCard({
   );
   const total = rows.reduce((n, r) => n + r.team, 0);
   const top = ranked[0];
-  // The side's best single gameweek, highlighted in the Best column.
-  const bestWeek = Math.max(0, ...rows.map((r) => r.best));
   const cell = 'shrink-0 text-center';
   return (
     <CardFrame
       height={seasonCardHeight(ranked.length)}
       kicker={`Felixstowe HC Fantasy · after ${gw}`}
       title={`${side.short_name} season so far`}
-      sub={`Everyone who has played for ${side.short_name} · best week ${bestWeek} pts`}
+      sub={`Everyone who has played for ${side.short_name}`}
       foot={[
         `For ${side.short_name}: ${total} pts`,
         top ? `Top: ${shortName(top.name)} ${top.team}` : '',
@@ -590,9 +586,6 @@ export function SideSeasonCard({
         </span>
         <span className={cell} style={{ width: 50 }}>
           This week
-        </span>
-        <span className={cell} style={{ width: 40 }}>
-          Best
         </span>
         <span className={cell} style={{ width: 48 }}>
           {side.short_name} pts
@@ -630,17 +623,6 @@ export function SideSeasonCard({
             style={{ width: 50, fontSize: 18, opacity: r.week === null ? 0.55 : 1 }}
           >
             {r.week === null ? '-' : r.week}
-          </span>
-          <span
-            className={`${cell} font-display font-extrabold`}
-            style={{
-              width: 40,
-              fontSize: 16,
-              color: r.best === bestWeek && bestWeek > 0 ? '#ffd400' : undefined,
-              opacity: r.best === bestWeek && bestWeek > 0 ? 1 : 0.85,
-            }}
-          >
-            {r.best || '-'}
           </span>
           <span
             className={`${cell} font-display font-extrabold`}

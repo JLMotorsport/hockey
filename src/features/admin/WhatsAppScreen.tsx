@@ -23,7 +23,6 @@ import {
   usePriceMoves,
   useScoredGameweeks,
   useSeasonPoints,
-  useAllGameweekPoints,
   useSideGames,
   useSides,
   useTeamsWithoutSquad,
@@ -109,11 +108,6 @@ export function WhatsAppScreen() {
   const seasonPoints = useSeasonPoints();
   // Every side's games, for the season cards (one side's, or all with the wrap).
   const sideGames = useSideGames(open?.kind === 'sideSeason' || open?.kind === 'wrap');
-  // Each player's highest gameweek score this season (training in).
-  const allWeeks = useAllGameweekPoints();
-  const bestWeekOf = new Map<number, number>();
-  for (const r of allWeeks.data ?? [])
-    bestWeekOf.set(r.player_id, Math.max(bestWeekOf.get(r.player_id) ?? 0, r.points));
   const scores = useGameweekScores(last?.id);
   const settings = useSettings();
   // Training counts in a player's points, as it does in the game (0048).
@@ -223,7 +217,6 @@ export function WhatsAppScreen() {
             team: forSide.get(p.id)?.points ?? 0,
             // This week's points (training in); a dash with no game and no training.
             week: points.has(p.id) ? (points.get(p.id) ?? 0) : null,
-            best: bestWeekOf.get(p.id) ?? 0,
             season: seasonPoints.data?.get(p.id) ?? 0,
           }))}
         />
