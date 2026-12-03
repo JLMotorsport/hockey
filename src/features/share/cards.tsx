@@ -557,7 +557,7 @@ export function SideSeasonCard({
     <CardFrame
       kicker={`Felixstowe HC Fantasy · after ${gw}`}
       title={`${side.short_name} season so far`}
-      sub={`Every player in the squad · best week ${bestWeek} pts`}
+      sub={`Everyone who has played for ${side.short_name} · best week ${bestWeek} pts`}
       foot={[`Squad total: ${total} pts`, top ? `Top: ${shortName(top.name)} ${top.season}` : '']}
     >
       <div

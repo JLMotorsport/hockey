@@ -25,6 +25,7 @@ import {
   useSeasonPoints,
   useAllGameweekPoints,
   usePlayerStats,
+  usePlayedForSide,
   useSides,
   useTeamsWithoutSquad,
 } from '@/lib/queries';
@@ -107,6 +108,7 @@ export function WhatsAppScreen() {
   // Each player's season total (match points plus training), under the week's.
   const seasonPoints = useSeasonPoints();
   const stats = usePlayerStats();
+  const playedFor = usePlayedForSide(open?.kind === 'sideSeason' ? open.side : undefined);
   // Each player's highest gameweek score this season (training in).
   const allWeeks = useAllGameweekPoints();
   const bestWeekOf = new Map<number, number>();
@@ -497,8 +499,9 @@ export function WhatsAppScreen() {
         last &&
         (() => {
           const s = sideList.find((x) => x.id === open.side)!;
-          // Everyone in the squad (their side now), with or without a game this week.
-          const squad = cardPlayers.filter((p) => p.side_id === s.id && p.active);
+          // Everyone who has played for this side this season, whichever side
+          // they're with now.
+          const squad = cardPlayers.filter((p) => playedFor.data?.has(p.id));
           return (
             <CardSheet
               title={`${s.short_name} season so far`}

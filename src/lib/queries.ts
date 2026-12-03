@@ -749,6 +749,27 @@ export function useGameweekSides(gameweekId: number | undefined) {
   });
 }
 
+/** Everyone who has played at least one game for a side this season, and how many. */
+export function usePlayedForSide(sideId: number | undefined) {
+  return useQuery({
+    queryKey: ['played-for-side', sideId ?? 0],
+    enabled: Boolean(sideId),
+    queryFn: async () => {
+      const rows = await fetchAll((from, to) =>
+        requireSupabase()
+          .from('performances')
+          .select('id, player_id, fixture:fixtures!inner(side_id)')
+          .eq('fixture.side_id', sideId!)
+          .order('id')
+          .range(from, to),
+      );
+      const games = new Map<number, number>();
+      for (const r of rows) games.set(r.player_id, (games.get(r.player_id) ?? 0) + 1);
+      return games;
+    },
+  });
+}
+
 /** Ids of a gameweek's fixtures that have any player stats (synced or entered by hand). */
 export function useFixturesWithStats(gameweekId: number | undefined) {
   return useQuery({
