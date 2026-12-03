@@ -23,6 +23,8 @@ import {
   usePriceMoves,
   useScoredGameweeks,
   useSeasonPoints,
+  useAllGameweekPoints,
+  usePlayerStats,
   useSides,
   useTeamsWithoutSquad,
 } from '@/lib/queries';
@@ -38,6 +40,7 @@ import { CardSheet } from '@/features/share/ShareCard';
 import {
   PricesCard,
   SidePricesCard,
+  SideSeasonCard,
   SideWeekCard,
   WrapCard,
   type CardPlayer,
@@ -48,6 +51,7 @@ type Open =
   | { kind: 'wrap' }
   | { kind: 'prices' }
   | { kind: 'side'; side: number }
+  | { kind: 'sideSeason'; side: number }
   | { kind: 'sidePrices'; side: number };
 
 const dayOf = (iso: string) =>
@@ -102,6 +106,12 @@ export function WhatsAppScreen() {
   const potm = useGameweekPotm(last?.id);
   // Each player's season total (match points plus training), under the week's.
   const seasonPoints = useSeasonPoints();
+  const stats = usePlayerStats();
+  // Each player's highest gameweek score this season (training in).
+  const allWeeks = useAllGameweekPoints();
+  const bestWeekOf = new Map<number, number>();
+  for (const r of allWeeks.data ?? [])
+    bestWeekOf.set(r.player_id, Math.max(bestWeekOf.get(r.player_id) ?? 0, r.points));
   const scores = useGameweekScores(last?.id);
   const settings = useSettings();
   // Training counts in a player's points, as it does in the game (0048).
@@ -278,6 +288,14 @@ export function WhatsAppScreen() {
               className="min-h-[48px] rounded-full bg-[#1f7a4d] font-extrabold text-white disabled:opacity-40"
             >
               {picked ? `${picked.short_name}'s prices` : 'Pick a side'}
+            </button>
+            <button
+              type="button"
+              disabled={!picked || !last}
+              onClick={() => picked && setOpen({ kind: 'sideSeason', side: picked.id })}
+              className="col-span-2 min-h-[48px] rounded-full bg-[#1f7a4d] font-extrabold text-white disabled:opacity-40"
+            >
+              {picked ? `${picked.short_name}'s season` : 'Pick a side'}
             </button>
           </div>
         </div>
@@ -471,6 +489,34 @@ export function WhatsAppScreen() {
                     ]),
                   )
                 }
+              />
+            </CardSheet>
+          );
+        })()}
+      {open?.kind === 'sideSeason' &&
+        last &&
+        (() => {
+          const s = sideList.find((x) => x.id === open.side)!;
+          // Everyone in the squad (their side now), with or without a game this week.
+          const squad = cardPlayers.filter((p) => p.side_id === s.id && p.active);
+          return (
+            <CardSheet
+              title={`${s.short_name} season so far`}
+              fileName={`fhc-${s.short_name.toLowerCase()}-season-${lastLabel.toLowerCase()}.png`}
+              onClose={() => setOpen(null)}
+            >
+              <SideSeasonCard
+                gw={lastLabel}
+                side={s}
+                rows={squad.map((p) => ({
+                  name: p.name,
+                  position: p.position,
+                  games: stats.data?.get(p.id)?.apps ?? 0,
+                  // This week's points (training in); a dash with no game and no training.
+                  week: points.has(p.id) ? (points.get(p.id) ?? 0) : null,
+                  best: bestWeekOf.get(p.id) ?? 0,
+                  season: seasonPoints.data?.get(p.id) ?? 0,
+                }))}
               />
             </CardSheet>
           );

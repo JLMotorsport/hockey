@@ -525,3 +525,117 @@ function KeyMark({
     </span>
   );
 }
+
+/** A side's season card: every player in the squad, best first. */
+export function SideSeasonCard({
+  gw,
+  side,
+  rows,
+}: {
+  gw: string;
+  side: { short_name: string };
+  /** Each player: games played, this gameweek's points (null: no game), season points. */
+  rows: {
+    name: string;
+    position: string;
+    games: number;
+    week: number | null;
+    /** Their highest score in one gameweek this season. */
+    best: number;
+    season: number;
+  }[];
+}) {
+  const ranked = [...rows].sort((a, b) => b.season - a.season || a.name.localeCompare(b.name));
+  // 17 fit; with more, 16 and a line saying how many more.
+  const shown = ranked.slice(0, ranked.length > 17 ? 16 : 17);
+  const total = rows.reduce((n, r) => n + r.season, 0);
+  const top = ranked[0];
+  // The side's best single gameweek, highlighted in the Best column.
+  const bestWeek = Math.max(0, ...rows.map((r) => r.best));
+  const cell = 'shrink-0 text-center';
+  return (
+    <CardFrame
+      kicker={`Felixstowe HC Fantasy · after ${gw}`}
+      title={`${side.short_name} season so far`}
+      sub={`Every player in the squad · best week ${bestWeek} pts`}
+      foot={[`Squad total: ${total} pts`, top ? `Top: ${shortName(top.name)} ${top.season}` : '']}
+    >
+      <div
+        className="flex items-end gap-2 pb-1 font-display font-extrabold uppercase"
+        style={{ fontSize: 12.5, letterSpacing: '0.08em', opacity: 0.75 }}
+      >
+        <span style={{ width: 22 }} />
+        <span className="flex-1">Player</span>
+        <span className={cell} style={{ width: 38 }}>
+          Pos
+        </span>
+        <span className={cell} style={{ width: 28 }}>
+          P
+        </span>
+        <span className={cell} style={{ width: 56 }}>
+          This week
+        </span>
+        <span className={cell} style={{ width: 40 }}>
+          Best
+        </span>
+        <span className="shrink-0 text-right" style={{ width: 56 }}>
+          Season
+        </span>
+      </div>
+      {shown.map((r, i) => (
+        <div
+          key={r.name + i}
+          className="flex items-center gap-2 border-b border-white/20"
+          style={{ minHeight: 27, fontSize: 16 }}
+        >
+          <span
+            className="font-display font-extrabold"
+            style={{ width: 22, fontSize: 14, opacity: 0.8 }}
+          >
+            {i + 1}
+          </span>
+          <span className="min-w-0 flex-1 font-bold">
+            <FitText>{r.name}</FitText>
+          </span>
+          <span
+            className={`${cell} font-display font-extrabold`}
+            style={{ width: 38, fontSize: 12.5, opacity: 0.8 }}
+          >
+            {r.position}
+          </span>
+          <span className={cell} style={{ width: 28, fontSize: 14, opacity: 0.85 }}>
+            {r.games}
+          </span>
+          <span
+            className={`${cell} font-display font-extrabold`}
+            style={{ width: 56, fontSize: 18, opacity: r.week === null ? 0.55 : 1 }}
+          >
+            {r.week === null ? '-' : r.week}
+          </span>
+          <span
+            className={`${cell} font-display font-extrabold`}
+            style={{
+              width: 40,
+              fontSize: 16,
+              color: r.best === bestWeek && bestWeek > 0 ? '#ffd400' : undefined,
+              opacity: r.best === bestWeek && bestWeek > 0 ? 1 : 0.85,
+            }}
+          >
+            {r.best || '-'}
+          </span>
+          <span
+            className="shrink-0 text-right font-display font-extrabold"
+            style={{ width: 56, fontSize: 21, color: i === 0 ? '#ffd400' : undefined }}
+          >
+            {r.season}
+          </span>
+        </div>
+      ))}
+      {ranked.length > shown.length && (
+        <span className="mt-1.5" style={{ fontSize: 15, opacity: 0.9 }}>
+          and {ranked.length - shown.length} more
+        </span>
+      )}
+    </CardFrame>
+  );
+}
