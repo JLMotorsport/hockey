@@ -749,40 +749,6 @@ export function useGameweekSides(gameweekId: number | undefined) {
   });
 }
 
-/**
- * The side each of these players played for in each gameweek (the first
- * game's, if they played twice): "player:gameweek" -> side id.
- */
-export function usePlayedSides(playerIds: number[]) {
-  const ids = [...new Set(playerIds)].sort((a, b) => a - b);
-  return useQuery({
-    queryKey: ['played-sides', ids.join(',')],
-    enabled: ids.length > 0,
-    queryFn: async () => {
-      const rows = (await fetchAll((from, to) =>
-        requireSupabase()
-          .from('performances')
-          .select('player_id, fixture:fixtures!inner(side_id, gameweek_id, kickoff)')
-          .in('player_id', ids)
-          .order('id')
-          .range(from, to),
-      )) as unknown as {
-        player_id: number;
-        fixture: { side_id: number; gameweek_id: number; kickoff: string } | null;
-      }[];
-      const out = new Map<string, number>();
-      for (const r of rows.sort((a, b) =>
-        (a.fixture?.kickoff ?? '').localeCompare(b.fixture?.kickoff ?? ''),
-      )) {
-        if (!r.fixture) continue;
-        const key = `${r.player_id}:${r.fixture.gameweek_id}`;
-        if (!out.has(key)) out.set(key, r.fixture.side_id);
-      }
-      return out;
-    },
-  });
-}
-
 /** Ids of a gameweek's fixtures that have any player stats (synced or entered by hand). */
 export function useFixturesWithStats(gameweekId: number | undefined) {
   return useQuery({

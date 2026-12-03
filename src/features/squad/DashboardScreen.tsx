@@ -22,9 +22,7 @@ import {
   useChips,
   useSettings,
   useSquad,
-  useFixtures,
   useGameweekSides,
-  usePlayedSides,
   useGameweekSummary,
   useTransferHits,
 } from '@/lib/queries';
@@ -35,8 +33,6 @@ import { formatPrice } from '@/lib/squad';
 import { useTeamValue } from '@/lib/teamValue';
 import { CardSheet } from '@/features/share/ShareCard';
 import { MyWeekCard } from '@/features/share/cards';
-import { pointsBySide } from '@/lib/shareCards';
-import { isBye } from '@/lib/form';
 
 export function DashboardScreen() {
   const { session, profile } = useAuth();
@@ -81,11 +77,6 @@ export function DashboardScreen() {
   const hits = useTransferHits(
     userId,
     locked.map((g) => g.id),
-  );
-  // Your points by side (board): which side each of your players played for.
-  const fixtures = useFixtures();
-  const playedSides = usePlayedSides(
-    history.flatMap((h) => (h.data ?? []).map((r) => r.player_id)),
   );
   // Live cards (fixture until synced) only over the live weekend, as Home.
   const liveGw = liveGameweek(all);
@@ -193,44 +184,6 @@ export function DashboardScreen() {
     </CardSheet>
   );
 
-  // What your team got from each side's players: this gameweek big, the
-  // season below. Your usual side for a week a player didn't play.
-  const bySide = pointsBySide(
-    locked.map((g, i) => ({ gameweek: g.id, rows: history[i]?.data ?? [] })),
-    (pid, gw) => playedSides.data?.get(`${pid}:${gw}`) ?? player(pid)?.side_id,
-  );
-  const sideRow = (sides.data ?? []).map((sd) => {
-    const weeks = bySide.get(sd.id);
-    const total = [...(weeks?.values() ?? [])].reduce((n, p) => n + p, 0);
-    const thisWeek = viewing ? weeks?.get(viewing.id) : undefined;
-    const played = (fixtures.data ?? []).some(
-      (f) => f.side_id === sd.id && f.gameweek_id === viewing?.id && !isBye(f.opponent),
-    );
-    return { sd, total, thisWeek, played };
-  });
-  const bySideRow = viewing && !viewingUpcoming && viewedRows.length > 0 && (
-    <section className="mb-2" aria-label="Your points by side">
-      <p className="mb-1 mt-0 flex justify-between px-0.5 text-[0.7rem] text-ink-soft">
-        <span className="font-display font-extrabold uppercase tracking-wider">
-          Your points by side
-        </span>
-        <span>{viewedLabel} · season below</span>
-      </p>
-      <div className="flex gap-1">
-        {sideRow.map(({ sd, total, thisWeek, played }) => (
-          <div
-            key={sd.id}
-            className={`flex min-w-0 flex-1 flex-col items-center rounded-[10px] bg-surface py-1.5 shadow-card dark:shadow-none ${played ? '' : 'opacity-55'}`}
-          >
-            <span className="font-display text-xs font-extrabold text-brand">{sd.short_name}</span>
-            <span className="display-num text-[1.35rem]">{played ? (thisWeek ?? 0) : '-'}</span>
-            <span className="text-[0.66rem] text-ink-soft">{total}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-
   const scoreboard = (
     <>
       {shareSheet}
@@ -315,7 +268,6 @@ export function DashboardScreen() {
           <h1 className="m-0 text-3xl leading-none">{profile?.team_name}</h1>
         </section>
       )}
-      {bySideRow}
     </>
   );
   const pitch = (

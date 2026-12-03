@@ -245,35 +245,3 @@ export function swapOn(
   const chosen = players.filter((p) => next.includes(p.id));
   return isLineup(chosen, formations, players.length) ? next : null;
 }
-
-/** One row of a squad that gameweek, as squad_for returns it. */
-export interface SquadPointsRow {
-  player_id: number;
-  points: number;
-  counts: boolean;
-  bench_order: number | null;
-  training: number;
-}
-
-/**
- * What a team got from each side's players: per gameweek and in total. A
- * player's points go to the side they played for that week (their usual side
- * if they didn't play); a starter who didn't play keeps their training (0044),
- * as the league table counts it. Side id -> gameweek id -> points.
- */
-export function pointsBySide(
-  weeks: { gameweek: number; rows: SquadPointsRow[] }[],
-  sideFor: (player: number, gameweek: number) => number | undefined,
-): Map<number, Map<number, number>> {
-  const out = new Map<number, Map<number, number>>();
-  for (const { gameweek, rows } of weeks)
-    for (const r of rows) {
-      const pts = r.counts ? r.points : r.bench_order === null ? r.training : 0;
-      const side = sideFor(r.player_id, gameweek);
-      if (side === undefined) continue;
-      const m = out.get(side) ?? new Map<number, number>();
-      m.set(gameweek, (m.get(gameweek) ?? 0) + pts);
-      out.set(side, m);
-    }
-  return out;
-}
