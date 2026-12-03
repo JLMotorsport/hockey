@@ -247,10 +247,10 @@ export function swapOn(
 }
 
 const SEASON_ROW = 29.5;
-export const SEASON_ROWS_MAX = 27;
-/** A side's season card's height for this many players: 4:5 up to 17, then a row each, at most 9:16. */
+/**
+ * A side's season card's height for this many players: 4:5 up to 17, then a
+ * row each, as long as it needs to be, so nobody who has played is left off.
+ */
 export function seasonCardHeight(players: number): number {
-  return Math.round(
-    Math.min(960, 675 + Math.max(0, Math.min(players, SEASON_ROWS_MAX) - 17) * SEASON_ROW),
-  );
+  return Math.round(675 + Math.max(0, players - 17) * SEASON_ROW);
 }

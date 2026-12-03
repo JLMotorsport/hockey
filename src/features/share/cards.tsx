@@ -12,7 +12,6 @@ import {
   priceMovers,
   sidePrices,
   resultLine,
-  SEASON_ROWS_MAX,
   seasonCardHeight,
   sideLineup,
   type PriceMove,
@@ -551,12 +550,7 @@ export function SideSeasonCard({
   const ranked = [...rows].sort(
     (a, b) => b.team - a.team || b.season - a.season || a.name.localeCompare(b.name),
   );
-  // 17 fit the 4:5 card; more make it taller, a row each, up to 9:16 (a
-  // phone screen, about 27). Beyond that, a line saying how many more.
-  const shown = ranked.slice(
-    0,
-    ranked.length > SEASON_ROWS_MAX ? SEASON_ROWS_MAX - 1 : ranked.length,
-  );
+  // Everyone who has played for the side: the card grows to fit them all.
   const total = rows.reduce((n, r) => n + r.team, 0);
   const top = ranked[0];
   const cell = 'shrink-0 text-center';
@@ -594,7 +588,7 @@ export function SideSeasonCard({
           Total
         </span>
       </div>
-      {shown.map((r, i) => (
+      {ranked.map((r, i) => (
         <div
           key={r.name + i}
           className="flex items-center gap-2 border-b border-white/20"
@@ -638,11 +632,6 @@ export function SideSeasonCard({
           </span>
         </div>
       ))}
-      {ranked.length > shown.length && (
-        <span className="mt-1.5" style={{ fontSize: 15, opacity: 0.9 }}>
-          and {ranked.length - shown.length} more
-        </span>
-      )}
     </CardFrame>
   );
 }
